@@ -10,3 +10,10 @@ false_positives:
   - Automated or administrative account creation approved by change control.
 mitre_attack:
   - T1136
+attack_metadata:
+  - technique_id: T1136
+    technique_name: Create Account
+    tactic: Persistence
+    reference_url: https://attack.mitre.org/techniques/T1136/
+    verified_date: '2026-12-02'
+    attack_version: v20.1

@@ -51,6 +51,7 @@ def detect_multiple_failed_logins(events, rule: DetectionRule | None = None):
 
                 alerts.append({
                     "rule_id": rule.rule_id,
+                    "rule_name": "Multiple Failed Logins",
                     "severity": rule.severity,
                     "group_by": group_values,
                     "host": group_values.get("host"),
@@ -61,6 +62,9 @@ def detect_multiple_failed_logins(events, rule: DetectionRule | None = None):
                         event["event_identifier"]
                         for _, event in evidence
                     ],
+                    "evidence": [_evidence(event) for _, event in evidence],
+                    "mitre_attack": list(rule.mitre_attack),
+                    "attack_metadata": [dict(item) for item in rule.attack_metadata],
                 })
 
                 # Limit to one alert per configured group per run
@@ -137,6 +141,8 @@ def detect_success_after_failures(events, rule: SequenceRule):
                 "failed_events": [_evidence(item[1]) for item in evidence],
                 "success_event": _evidence(event),
                 "correlation": context,
+                "mitre_attack": list(rule.mitre_attack),
+                "attack_metadata": [dict(item) for item in rule.attack_metadata],
             })
             break
     return sorted(alerts, key=lambda alert: (
@@ -162,6 +168,11 @@ def detect_single_events(events, rule: SingleEventRule):
     seen = set()
     sensitive_groups = dict(rule.sensitive_groups)
     for event in selected:
+        if rule.rule_id == "DET-005" and (
+            event.get("provider") != rule.required_provider
+            or event.get("channel") != rule.required_channel
+        ):
+            continue
         identity = (event["source"], event["event_identifier"])
         if identity in seen:
             continue
@@ -181,6 +192,7 @@ def detect_single_events(events, rule: SingleEventRule):
             },
             "evidence": _evidence(event),
             "mitre_attack": list(rule.mitre_attack),
+            "attack_metadata": [dict(item) for item in rule.attack_metadata],
         }
         if rule.rule_id == "DET-003":
             alert["new_account"] = {
@@ -188,7 +200,7 @@ def detect_single_events(events, rule: SingleEventRule):
                 "domain": event.get("domain"),
                 "sid": event.get("target_sid"),
             }
-        else:
+        elif rule.rule_id == "DET-004":
             group_sid = event.get("target_sid")
             group_label = sensitive_groups.get(group_sid)
             if group_label is not None:
@@ -204,6 +216,9 @@ def detect_single_events(events, rule: SingleEventRule):
             }
             alert["sensitive_group"] = group_label is not None
             alert["configured_group_label"] = group_label
+        else:
+            alert["provider"] = event.get("provider")
+            alert["channel"] = event.get("channel")
         alerts.append(alert)
     return alerts
 

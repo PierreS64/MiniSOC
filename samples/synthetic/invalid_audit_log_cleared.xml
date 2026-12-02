@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic malformed 1102 payload; deliberately lacks LogFileCleared. -->
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System><Provider Name="Microsoft-Windows-Eventlog"/><EventID>1102</EventID><TimeCreated SystemTime="2026-01-15T15:05:00Z"/><EventRecordID>4006</EventRecordID><Channel>Security</Channel><Computer>WIN-AUDIT01</Computer></System>
+  <UserData><OtherPayload/></UserData>
+</Event>

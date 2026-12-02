@@ -9,11 +9,12 @@ from defusedxml.common import DefusedXmlException
 
 
 WINDOWS_EVENT_NAMESPACE = "http://schemas.microsoft.com/win/2004/08/events/event"
+LOG_CLEARED_NAMESPACE = "http://manifests.microsoft.com/win/2004/08/windows/eventlog"
 MAX_XML_BYTES = 5_000_000
 MAX_XML_EVENTS = 10_000
 AUTHENTICATION_EVENT_IDS = frozenset({4624, 4625})
 ACCOUNT_EVENT_IDS = frozenset({4720, 4732})
-SUPPORTED_EVENT_IDS = AUTHENTICATION_EVENT_IDS | ACCOUNT_EVENT_IDS
+SUPPORTED_EVENT_IDS = AUTHENTICATION_EVENT_IDS | ACCOUNT_EVENT_IDS | {1102}
 AUTH_DATA_FIELDS = {
     "TargetUserName": "user",
     "IpAddress": "source_ip",
@@ -140,6 +141,31 @@ def _windows_timestamp(value):
     return f"{match['base']}.{fraction}{match['zone']}"
 
 
+def _log_cleared_data(event, namespace, index):
+    """Read the documented 1102 UserData payload, regardless of XML prefix."""
+    user_data = event.find(_xml_name(namespace, "UserData"))
+    if user_data is None:
+        raise ValueError(f"XML event at index {index}: missing UserData/LogFileCleared.")
+    payloads = [child for child in user_data if _xml_parts(child.tag)[1] == "LogFileCleared"]
+    if len(payloads) != 1 or len(user_data) != 1:
+        raise ValueError(f"XML event at index {index}: expected one UserData/LogFileCleared.")
+    payload = payloads[0]
+    payload_namespace, _ = _xml_parts(payload.tag)
+    if payload_namespace not in ("", LOG_CLEARED_NAMESPACE):
+        raise ValueError(f"XML event at index {index}: unsupported LogFileCleared namespace.")
+    allowed = {
+        "SubjectUserSid": "actor_sid", "SubjectUserName": "actor_user",
+        "SubjectDomainName": "actor_domain", "SubjectLogonId": "actor_logon_id",
+    }
+    data = {}
+    for child in payload:
+        child_namespace, name = _xml_parts(child.tag)
+        if child_namespace != payload_namespace or name not in allowed or name in data or len(child):
+            raise ValueError(f"XML event at index {index}: invalid LogFileCleared field.")
+        data[name] = child.text
+    return {field: data.get(name) for name, field in allowed.items()}
+
+
 def _parse_windows_event(event, index):
     namespace, local_name = _xml_parts(event.tag)
     if local_name != "Event" or namespace not in ("", WINDOWS_EVENT_NAMESPACE):
@@ -157,7 +183,7 @@ def _parse_windows_event(event, index):
     if event_id not in SUPPORTED_EVENT_IDS:
         raise ValueError(
             f"XML event at index {index}: unsupported EventID {event_id}; "
-            "only 4624, 4625, 4720 and 4732 are supported."
+            "only 1102, 4624, 4625, 4720 and 4732 are supported."
         )
     field_map = (
         AUTH_DATA_FIELDS if event_id in AUTHENTICATION_EVENT_IDS
@@ -196,7 +222,7 @@ def _parse_windows_event(event, index):
     data_path = "/".join(
         _xml_name(namespace, part) for part in ("EventData", "Data")
     )
-    for field in event.findall(data_path):
+    for field in (() if event_id == 1102 else event.findall(data_path)):
         name = field.get("Name")
         if name in field_map:
             if name in data:
@@ -205,7 +231,15 @@ def _parse_windows_event(event, index):
                 )
             data[name] = field.text
 
-    user = (data.get("TargetUserName") or "").strip()
+    actor_data = _log_cleared_data(event, namespace, index) if event_id == 1102 else {}
+    if event_id == 1102:
+        actor_name = (actor_data.get("actor_user") or "").strip()
+        actor_sid = (actor_data.get("actor_sid") or "").strip()
+        user = actor_name if actor_name != "-" else ""
+        if not user and actor_sid != "-":
+            user = actor_sid
+    else:
+        user = (data.get("TargetUserName") or "").strip()
     source_ip = (data.get("IpAddress") or "").strip()
 
     raw_event = {
@@ -223,6 +257,9 @@ def _parse_windows_event(event, index):
     if provider_element is not None:
         raw_event["provider"] = provider_element.get("Name")
     raw_event["channel"] = channel
+    if event_id == 1102:
+        raw_event.update(actor_data)
+        return raw_event
     for xml_name, field_name in field_map.items():
         if field_name in ("user", "source_ip"):
             continue

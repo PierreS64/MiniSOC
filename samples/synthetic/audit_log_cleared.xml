@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic 1102 examples. No Windows log was cleared. -->
+<Events xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Eventlog"/><EventID>1102</EventID><TimeCreated SystemTime="2026-01-15T15:00:00.1234567Z"/><EventRecordID>4001</EventRecordID><Channel>Security</Channel><Computer>WIN-AUDIT01</Computer></System>
+    <UserData><LogFileCleared xmlns="http://manifests.microsoft.com/win/2004/08/windows/eventlog"><SubjectUserSid>S-1-5-21-100-200-300-500</SubjectUserSid><SubjectUserName>operator</SubjectUserName><SubjectDomainName>WIN-AUDIT01</SubjectDomainName><SubjectLogonId>0xabc</SubjectLogonId></LogFileCleared></UserData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Eventlog"/><EventID>1102</EventID><TimeCreated SystemTime="2026-01-15T15:01:00Z"/><EventRecordID>4002</EventRecordID><Channel>Security</Channel><Computer>WIN-AUDIT01</Computer></System>
+    <UserData><lc:LogFileCleared xmlns:lc="http://manifests.microsoft.com/win/2004/08/windows/eventlog"><lc:SubjectUserSid>S-1-5-21-100-200-300-501</lc:SubjectUserSid><lc:SubjectUserName>admin</lc:SubjectUserName><lc:SubjectDomainName>LAB</lc:SubjectDomainName><lc:SubjectLogonId>0xdef</lc:SubjectLogonId></lc:LogFileCleared></UserData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Eventlog"/><EventID>1102</EventID><TimeCreated SystemTime="2026-01-15T15:02:00Z"/><EventRecordID>4003</EventRecordID><Channel>Security</Channel><Computer>WIN-AUDIT01</Computer></System>
+    <UserData><LogFileCleared xmlns="http://manifests.microsoft.com/win/2004/08/windows/eventlog"><SubjectUserSid>S-1-5-21-100-200-300-502</SubjectUserSid><SubjectUserName>-</SubjectUserName></LogFileCleared></UserData>
+  </Event>
+  <Event>
+    <System><Provider Name="Other-Provider"/><EventID>1102</EventID><TimeCreated SystemTime="2026-01-15T15:03:00Z"/><EventRecordID>4004</EventRecordID><Channel>Security</Channel><Computer>WIN-AUDIT01</Computer></System>
+    <UserData><LogFileCleared xmlns="http://manifests.microsoft.com/win/2004/08/windows/eventlog"><SubjectUserName>operator</SubjectUserName></LogFileCleared></UserData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Eventlog"/><EventID>1102</EventID><TimeCreated SystemTime="2026-01-15T15:04:00Z"/><EventRecordID>4005</EventRecordID><Channel>System</Channel><Computer>WIN-AUDIT01</Computer></System>
+    <UserData><LogFileCleared xmlns="http://manifests.microsoft.com/win/2004/08/windows/eventlog"><SubjectUserName>operator</SubjectUserName></LogFileCleared></UserData>
+  </Event>
+</Events>

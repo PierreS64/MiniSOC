@@ -22,3 +22,10 @@ false_positives:
   - An authorized password reset is followed by a successful login.
 mitre_attack:
   - T1110
+attack_metadata:
+  - technique_id: T1110
+    technique_name: Brute Force
+    tactic: Credential Access
+    reference_url: https://attack.mitre.org/techniques/T1110/
+    verified_date: '2026-12-02'
+    attack_version: v20.1

@@ -1,6 +1,7 @@
 """Load and validate MiniSOC's project-specific detection rule format."""
 
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 import re
 
@@ -19,11 +20,12 @@ SEQUENCE_FIELDS = frozenset({
     "rule_id", "name", "description", "enabled", "severity",
     "detection_type", "failure_event_id", "success_event_id",
     "failure_threshold", "window_seconds", "correlate_by",
-    "false_positives", "mitre_attack",
+    "false_positives", "mitre_attack", "attack_metadata",
 })
 SINGLE_FIELDS = frozenset({
     "rule_id", "name", "description", "enabled", "severity",
     "detection_type", "event_id", "false_positives", "mitre_attack",
+    "attack_metadata",
 })
 REQUIRED_FIELDS = frozenset({
     "rule_id", "enabled", "severity", "event_id", "threshold",
@@ -42,6 +44,8 @@ class DetectionRule:
     threshold: int
     window_minutes: int
     group_by: tuple[str, ...]
+    mitre_attack: tuple[str, ...] = ()
+    attack_metadata: tuple[dict, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +65,7 @@ class SequenceRule:
     correlate_by: tuple[str, ...]
     false_positives: tuple[str, ...]
     mitre_attack: tuple[str, ...]
+    attack_metadata: tuple[dict, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +83,46 @@ class SingleEventRule:
     mitre_attack: tuple[str, ...]
     sensitive_groups: tuple[tuple[str, str], ...] = ()
     sensitive_severity: str | None = None
+    attack_metadata: tuple[dict, ...] = ()
+    required_provider: str | None = None
+    required_channel: str | None = None
+
+
+def _attack_fields(data):
+    """Validate optional, locally pinned ATT&CK descriptors against ID list."""
+    ids = data.get("mitre_attack", [])
+    if not isinstance(ids, list) or any(
+        type(value) is not str or re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", value) is None
+        for value in ids
+    ) or len(ids) != len(set(ids)):
+        raise ValueError("mitre_attack must contain unique ATT&CK technique IDs.")
+    mappings = data.get("attack_metadata", [])
+    if not isinstance(mappings, list):
+        raise ValueError("attack_metadata must be a list.")
+    required = {"technique_id", "technique_name", "tactic", "reference_url", "verified_date", "attack_version"}
+    for mapping in mappings:
+        if not isinstance(mapping, dict) or set(mapping) != required:
+            raise ValueError("attack_metadata entries must contain technique_id, technique_name, tactic, reference_url, verified_date and attack_version.")
+        if any(type(mapping[key]) is not str or not mapping[key].strip() for key in required):
+            raise ValueError("attack_metadata fields must be non-empty strings.")
+        technique_id = mapping["technique_id"]
+        if technique_id not in ids:
+            raise ValueError("attack_metadata technique_id must appear in mitre_attack.")
+        if mapping["reference_url"] != "https://attack.mitre.org/techniques/" + technique_id.replace(".", "/") + "/":
+            raise ValueError("attack_metadata reference_url must be the matching official technique URL.")
+        if re.fullmatch(r"v[0-9]+\.[0-9]+", mapping["attack_version"]) is None:
+            raise ValueError("attack_metadata attack_version must be vMAJOR.MINOR.")
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", mapping["verified_date"]) is None:
+            raise ValueError("attack_metadata verified_date must be ISO YYYY-MM-DD.")
+        try:
+            date.fromisoformat(mapping["verified_date"])
+        except ValueError as exc:
+            raise ValueError("attack_metadata verified_date must be ISO YYYY-MM-DD.") from exc
+    if len(mappings) != len(set(mapping["technique_id"] for mapping in mappings)):
+        raise ValueError("attack_metadata contains duplicate technique_id.")
+    if mappings and set(ids) != {mapping["technique_id"] for mapping in mappings}:
+        raise ValueError("attack_metadata must describe every mitre_attack ID.")
+    return tuple(ids), tuple(dict(mapping) for mapping in mappings)
 
 
 def _validate_severity_and_enabled(data):
@@ -92,7 +137,7 @@ def _validate_severity_and_enabled(data):
 
 def _validate_threshold_rule(data):
     missing = REQUIRED_FIELDS - data.keys()
-    extra = data.keys() - (REQUIRED_FIELDS | {"detection_type"})
+    extra = data.keys() - (REQUIRED_FIELDS | {"detection_type", "mitre_attack", "attack_metadata"})
     if missing:
         raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
     if extra:
@@ -125,6 +170,8 @@ def _validate_threshold_rule(data):
     if len(group_by) != len(set(group_by)):
         raise ValueError("group_by must not contain duplicate fields.")
 
+    attack_ids, attack_metadata = _attack_fields(data)
+
     return DetectionRule(
         rule_id=rule_id,
         enabled=data["enabled"],
@@ -133,11 +180,13 @@ def _validate_threshold_rule(data):
         threshold=data["threshold"],
         window_minutes=data["window_minutes"],
         group_by=tuple(group_by),
+        mitre_attack=attack_ids,
+        attack_metadata=attack_metadata,
     )
 
 
 def _validate_sequence_rule(data):
-    missing = SEQUENCE_FIELDS - data.keys()
+    missing = (SEQUENCE_FIELDS - {"attack_metadata"}) - data.keys()
     extra = data.keys() - SEQUENCE_FIELDS
     if missing:
         raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
@@ -171,16 +220,14 @@ def _validate_sequence_rule(data):
             "correlate_by must contain exactly: "
             + ", ".join(CORRELATION_FIELDS)
         )
-    for field in ("false_positives", "mitre_attack"):
+    for field in ("false_positives",):
         value = data[field]
         if not isinstance(value, list) or any(
             not isinstance(item, str) or not item.strip() for item in value
         ):
             raise ValueError(f"{field} must be a list of non-empty strings.")
-    if not data["mitre_attack"] or any(
-        re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", item) is None
-        for item in data["mitre_attack"]
-    ):
+    attack_ids, attack_metadata = _attack_fields(data)
+    if not attack_ids:
         raise ValueError("mitre_attack must contain ATT&CK technique IDs.")
     return SequenceRule(
         rule_id="DET-002", name=data["name"],
@@ -192,18 +239,21 @@ def _validate_sequence_rule(data):
         window_seconds=data["window_seconds"],
         correlate_by=tuple(correlate_by),
         false_positives=tuple(data["false_positives"]),
-        mitre_attack=tuple(data["mitre_attack"]),
+        mitre_attack=attack_ids,
+        attack_metadata=attack_metadata,
     )
 
 
 def _validate_single_rule(data):
     rule_id = data["rule_id"]
-    required = SINGLE_FIELDS | (
+    required = (SINGLE_FIELDS - {"attack_metadata"}) | (
         {"sensitive_groups", "sensitive_severity"}
         if rule_id == "DET-004" else set()
     )
+    if rule_id == "DET-005":
+        required |= {"required_provider", "required_channel"}
     missing = required - data.keys()
-    extra = data.keys() - required
+    extra = data.keys() - (required | {"attack_metadata"})
     if missing:
         raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
     if extra:
@@ -214,19 +264,17 @@ def _validate_single_rule(data):
     for field in ("name", "description"):
         if not isinstance(data[field], str) or not data[field].strip():
             raise ValueError(f"{field} must be a non-empty string.")
-    expected_id = 4720 if rule_id == "DET-003" else 4732
+    expected_id = {"DET-003": 4720, "DET-004": 4732, "DET-005": 1102}[rule_id]
     if type(data["event_id"]) is not int or data["event_id"] != expected_id:
         raise ValueError(f"{rule_id} event_id must be {expected_id}.")
-    for field in ("false_positives", "mitre_attack"):
+    for field in ("false_positives",):
         value = data[field]
         if not isinstance(value, list) or any(
             not isinstance(item, str) or not item.strip() for item in value
         ):
             raise ValueError(f"{field} must be a list of non-empty strings.")
-    if not data["mitre_attack"] or any(
-        re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", item) is None
-        for item in data["mitre_attack"]
-    ):
+    attack_ids, attack_metadata = _attack_fields(data)
+    if not attack_ids:
         raise ValueError("mitre_attack must contain ATT&CK technique IDs.")
     sensitive_groups = ()
     sensitive_severity = None
@@ -247,15 +295,23 @@ def _validate_single_rule(data):
         severity_order = ("low", "medium", "high", "critical")
         if severity_order.index(sensitive_severity) < severity_order.index(data["severity"]):
             raise ValueError("sensitive_severity must not be lower than severity.")
+    if rule_id == "DET-005" and (
+        data["required_provider"] != "Microsoft-Windows-Eventlog"
+        or data["required_channel"] != "Security"
+    ):
+        raise ValueError("DET-005 requires Microsoft-Windows-Eventlog provider and Security channel.")
     return SingleEventRule(
         rule_id=rule_id, name=data["name"],
         description=data["description"], enabled=data["enabled"],
         severity=data["severity"], detection_type="single_event",
         event_id=data["event_id"],
         false_positives=tuple(data["false_positives"]),
-        mitre_attack=tuple(data["mitre_attack"]),
+        mitre_attack=attack_ids,
         sensitive_groups=sensitive_groups,
         sensitive_severity=sensitive_severity,
+        attack_metadata=attack_metadata,
+        required_provider=data.get("required_provider"),
+        required_channel=data.get("required_channel"),
     )
 
 
@@ -268,11 +324,11 @@ def validate_rule(data: object) -> DetectionRule | SequenceRule | SingleEventRul
         if "detection_type" not in data:
             raise ValueError("rule_id DET-002 requires detection_type: sequence.")
         return _validate_sequence_rule(data)
-    if rule_id in ("DET-003", "DET-004"):
+    if rule_id in ("DET-003", "DET-004", "DET-005"):
         return _validate_single_rule(data)
     if rule_id == "DET-001" or rule_id is None:
         return _validate_threshold_rule(data)
-    raise ValueError("rule_id must be DET-001, DET-002, DET-003 or DET-004.")
+    raise ValueError("rule_id must be DET-001 through DET-005.")
 
 
 def load_rule(
