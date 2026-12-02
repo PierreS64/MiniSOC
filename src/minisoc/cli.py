@@ -1,7 +1,8 @@
 import argparse
 import json
+from pathlib import Path
 
-from minisoc.parsers import load_json_events
+from minisoc.parsers import load_json_events, load_csv_events
 from minisoc.normalize import normalize_event
 from minisoc.storage import init_db, insert_events, fetch_events
 from minisoc.detection import detect_multiple_failed_logins
@@ -9,12 +10,12 @@ from minisoc.detection import detect_multiple_failed_logins
 
 def main():
     """Run the MiniSOC ingestion and detection pipeline."""
-    parser = argparse.ArgumentParser(description="MiniSOC Day 1")
+    parser = argparse.ArgumentParser(description="MiniSOC")
 
     parser.add_argument(
         "--input",
         required=True,
-        help="Path to the JSON event file"
+        help="Path to the JSON or CSV event file"
     )
 
     parser.add_argument(
@@ -25,7 +26,20 @@ def main():
 
     args = parser.parse_args()
 
-    raw_events = load_json_events(args.input)
+    # Select parser based on file extension
+    suffix = Path(args.input).suffix.lower()
+
+    if suffix == ".json":
+        raw_events = load_json_events(args.input)
+    elif suffix == ".csv":
+        raw_events = load_csv_events(args.input)
+    else:
+        raise ValueError(
+            f"Unsupported input format: {suffix!r}. "
+            "Supported formats: .json, .csv"
+        )
+
+    # Shared ingestion and detection pipeline
     events = [normalize_event(event) for event in raw_events]
 
     init_db(args.db)

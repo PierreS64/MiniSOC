@@ -1,0 +1,5 @@
+timestamp,event_id,host,user,source_ip,source,event_identifier
+2026-01-15T10:00:00Z,4625,WIN-LAB01,admin,192.0.2.10,synthetic-csv-day2,csv-001
+2026-01-15T10:02:00Z,4625,WIN-LAB01,admin,192.0.2.10,synthetic-csv-day2,csv-002
+2026-01-15T10:04:00Z,4625,WIN-LAB01,admin,192.0.2.10,synthetic-csv-day2,csv-003
+2026-01-15T10:04:30Z,4624,WIN-LAB01,admin,,synthetic-csv-day2,csv-004
