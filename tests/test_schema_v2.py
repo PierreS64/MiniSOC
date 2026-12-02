@@ -54,7 +54,7 @@ def test_new_schema_metadata_and_integrity(tmp_path):
     assert stored["status"] == "0xC000006D"
     assert stored["ingested_at"].endswith("Z")
     with sqlite3.connect(path) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert {row[1] for row in conn.execute("PRAGMA index_list(events)")} >= {
             "idx_events_fetch", "idx_events_type_time"
@@ -98,7 +98,7 @@ def test_future_and_unknown_schemas_are_rejected(tmp_path):
     path = tmp_path / "future.db"
     storage.init_db(path)
     with sqlite3.connect(path) as conn:
-        conn.execute("PRAGMA user_version = 4")
+        conn.execute("PRAGMA user_version = 5")
     with pytest.raises(ValueError, match="future"):
         storage.init_db(path)
     with pytest.raises(ValueError, match="Unsupported database schema version"):

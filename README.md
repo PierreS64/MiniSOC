@@ -45,24 +45,22 @@ The parser uses `defusedxml` with DTD, entity, and external-reference processing
 
 ## Event schema and database version
 
-New databases use schema V3 (`PRAGMA user_version = 3`). The original seven fields remain required except nullable `source_ip`. V2 optional investigation fields remain: `provider`, `channel`, `domain`, `logon_type`, `status`, `sub_status`, `workstation_name`, and `authentication_package`. V3 adds nullable `actor_user`, `actor_sid`, `actor_domain`, `actor_logon_id`, `target_sid`, `member_name`, and `member_sid`. SQLite adds `ingested_at` in UTC when it first inserts a row; this is distinct from the event's `timestamp`. Legacy rows have `NULL` for metadata they never stored. The XML parser maps fields by named `EventData/Data` entries and reads provider/channel from `System`. JSON and CSV may omit metadata. `logon_type` accepts a 32-bit unsigned integer or decimal string; missing, blank, and `-` become `NULL`. Other optional text and `source_ip` treat blanks and `-` as absent. Required host/user/source/identifier reject blanks and `-`; account and domain case is preserved.
+New databases use schema V4 (`PRAGMA user_version = 4`). The event table retains its V3 columns unchanged: the original seven fields, V2 investigation metadata, V3 actor/target/member identity, and storage-generated `ingested_at`. V4 adds persistent alert, evidence and activity tables. Event time is distinct from ingestion and alert creation time. Legacy rows have `NULL` for metadata they never stored. XML maps named `EventData` or 1102 `UserData` fields; JSON and CSV may omit optional metadata. `logon_type` accepts a 32-bit unsigned integer or decimal string; missing, blank, and `-` become `NULL`. Required host/user/source/identifier reject blanks and `-`; account and domain case is preserved.
 
 The event identity remains `(source, event_identifier)`. Exact reimports insert zero rows. If the same identity arrives with different event content, the whole insertion batch rolls back with a clear error. This protects against silently losing conflicting data, but the key cannot prove forensic identity after log clearing, host renaming, or collection-path changes. The detector still groups DET-001 by `(host, user)`; accounts with the same username in different domains can be combined by that rule. See `architecture.md` for the field contract and index details.
 
 ### Explicit migration on a copy
 
-`init_db()` and the CLI **do not migrate** an existing V1 or V2 database; they reject it with an explicit-migration message. Keep the original database as a backup and migrate a separate copy only after reviewing its provenance. For example, in PowerShell from this project directory, replace the sample names with paths to your own nonproduction copy:
+`init_db()` and the CLI **do not migrate** an existing V1, V2 or V3 database; they reject it with an explicit-migration message. Keep the original database as a backup and migrate a separate copy only after reviewing its provenance. For example, in PowerShell from this project directory, replace the sample names with paths to your own nonproduction copy:
 
 ```powershell
 $env:PYTHONPATH = (Join-Path (Get-Location) 'src')
-Copy-Item -LiteralPath .\legacy-example.db -Destination .\legacy-example-v3.db
-.\.venv\Scripts\python.exe -c "from minisoc.storage import migrate_db; print(migrate_db('legacy-example-v3.db'))"
-.\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('file:legacy-example-v3.db?mode=ro', uri=True); print(c.execute('PRAGMA user_version').fetchone()[0]); print(c.execute('PRAGMA integrity_check').fetchone()[0]); c.close()"
+Copy-Item -LiteralPath .\legacy-example.db -Destination .\legacy-example-v4.db
+.\.venv\Scripts\python.exe -c "from minisoc.storage import migrate_db; print(migrate_db('legacy-example-v4.db'))"
+.\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('file:legacy-example-v4.db?mode=ro', uri=True); print(c.execute('PRAGMA user_version').fetchone()[0]); print(c.execute('PRAGMA integrity_check').fetchone()[0]); print(c.execute('PRAGMA foreign_key_check').fetchall()); c.close()"
 ```
 
-`migrate_db()` accepts only recognized V1 (version 0 or 1) or V2 (version 2) schemas, adds nullable columns and indexes in one transaction, checks integrity, and is safe to rerun on V3. It rejects unsupported future versions. The existing `minisoc.db` was not migrated during Day 5–8.
-
-## Verify
+`migrate_db()` accepts only recognized V1 (version 0 or 1), V2 (version 2), or V3 (version 3) event schemas, adds any missing event columns and the V4 alert tables in one transaction, checks integrity, and is safe to rerun on V4. It rejects unsupported future versions. The existing `minisoc.db` was not migrated during Day 5–9.
 
 ## DET-005 and ATT&CK metadata
 
@@ -70,7 +68,37 @@ Copy-Item -LiteralPath .\legacy-example.db -Destination .\legacy-example-v3.db
 
 Rules support optional `attack_metadata` entries with `technique_id`, `technique_name`, `tactic`, `reference_url`, `verified_date` and `attack_version`. Validation checks types, ID consistency, date and official URL format; old YAML without this metadata still loads. The checked-in rules pin ATT&CK website **v20.1**, verified **2026-12-02**, without runtime network access. DET-001/002 map to T1110, DET-003 to T1136, DET-004 to T1098.007 and DET-005 to current T1685.005 (Defense Impairment). Historical T1070.001 is documented in [the coverage matrix](docs/detection-coverage.md), not emitted as a current mapping. A technique association is a lead for investigation, never proof of an attack or complete coverage. The v20.1 catalog version differs from the version number on an individual technique page.
 
-The synthetic `mvp_day8.xml` has seven events. With all five rules it yields five alerts: one for each rule, two medium and three high. Exact re-import inserts zero rows and prints the five alerts again. The converted public authentication dataset has 71 events and no 4720/4732/1102, so all five rules emit zero alerts there. See [coverage and limitations](docs/detection-coverage.md) and [source provenance](samples/sources.md).
+The synthetic `mvp_day8.xml` has seven events. With all five rules it yields five matches: one for each rule, two medium and three high. Exact re-import inserts zero events and still prints the five matches. When `--persist-alerts` is used, it creates no duplicate stored alerts. The converted public authentication dataset has 71 events and no 4720/4732/1102, so all five rules emit zero matches there. See [coverage and limitations](docs/detection-coverage.md) and [source provenance](samples/sources.md).
+
+## Day 9 alert management
+
+Persistence is **opt-in**: add `--persist-alerts` to an ingest command using a fresh V4 database. Without it, legacy commands still print matched alerts without storing them. With it, the CLI prints imported-event count, matched-alert count, newly persisted count and already-existing count before the alert JSON. The raw `Alerts:` count means detection matches, including matches already stored. A repeated run may print the same five matches but stores no second copy.
+
+```powershell
+$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
+$day9Db = Join-Path $env:TEMP ("minisoc-day9-" + [guid]::NewGuid().ToString("N") + ".db")
+.\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\mvp_day8.xml --db $day9Db --persist-alerts --rule rules\det_001.yaml --rule rules\det_002.yaml --rule rules\det_003.yaml --rule rules\det_004.yaml --rule rules\det_005.yaml
+.\.venv\Scripts\python.exe -m minisoc.cli --action list --db $day9Db --severity high
+$alertId = (& .\.venv\Scripts\python.exe -m minisoc.cli --action list --db $day9Db --rule-id DET-005 | ConvertFrom-Json | Select-Object -First 1).alert_id
+.\.venv\Scripts\python.exe -m minisoc.cli --action show --db $day9Db --alert-id $alertId
+.\.venv\Scripts\python.exe -m minisoc.cli --action status --db $day9Db --alert-id $alertId --set-status in_progress
+.\.venv\Scripts\python.exe -m minisoc.cli --action note --db $day9Db --alert-id $alertId --note 'DEMO ONLY: reviewing synthetic event'
+.\.venv\Scripts\python.exe -m minisoc.cli --action disposition --db $day9Db --alert-id $alertId --set-disposition benign_positive --note 'DEMO ONLY: approved maintenance'
+.\.venv\Scripts\python.exe -m minisoc.cli --action activity --db $day9Db --alert-id $alertId
+.\.venv\Scripts\python.exe -m minisoc.cli --action timeline --db $day9Db --alert-id $alertId --context-minutes 2
+$jsonExport = Join-Path $env:TEMP ("minisoc-alerts-" + [guid]::NewGuid().ToString("N") + ".json")
+$csvExport = Join-Path $env:TEMP ("minisoc-alerts-" + [guid]::NewGuid().ToString("N") + ".csv")
+.\.venv\Scripts\python.exe -m minisoc.cli --action export --db $day9Db --format json --output $jsonExport
+.\.venv\Scripts\python.exe -m minisoc.cli --action export --db $day9Db --format csv --output $csvExport
+```
+
+Use `--rule-id`, `--severity`, `--filter-status` and `--filter-disposition` with `list` or `export`. `show`, `status`, `disposition`, `note`, `activity` and `timeline` require `--alert-id`. `status` needs `--set-status`; `disposition` needs `--set-disposition`. Exports create a **new** file and refuse to overwrite one. The JSON export keeps full alert, evidence, context and activity information. CSV includes JSON text columns for nested evidence, ATT&CK data, context and activity; potentially executable spreadsheet cells are prefixed with an apostrophe. Use JSON when the original text must be preserved exactly. No upload occurs.
+
+Valid status transitions: `new → in_progress/escalated/closed`, `in_progress → escalated/closed`, `escalated → in_progress/closed`, `closed → in_progress`. Closing requires a non-`undetermined` disposition and a nonempty justification note. Dispositions are `undetermined` (not yet decided), `true_positive` (supported suspicious activity), `false_positive` (rule matched incorrectly), and `benign_positive` (real event, authorized/expected). These are analyst classifications, not automatic incident declarations. Notes and status/disposition changes are stored in local activity history without authenticated analyst identity or tamper-proofing. Reopen a closed alert before changing its disposition.
+
+The fingerprint is SHA-256 of canonical JSON containing rule ID, effective rule configuration, sorted evidence `(source,event_identifier)` pairs, and relevant correlation context. It excludes run time, database row IDs, triage fields, names/descriptions, false-positive notes and ATT&CK metadata. Rule settings such as threshold, window, correlation, severity, SID classifications and required provider/channel participate. A materially changed rule or evidence set creates a distinct stored alert; overlapping windows are **not** consolidated automatically. Rule name, ATT&CK mapping and complete generated alert JSON are snapshotted at creation. If only descriptive metadata changes, the existing alert remains unchanged. `event_time_start/end` refer to event occurrence; `created_at/updated_at` refer to local alert activity. The `alert_evidence` table uses foreign keys to stored events; `alert_activity` records triage changes atomically with the alert update. The timeline labels direct evidence as `evidence` and nearby same-host records as `context`, without claiming causal connection. DET-002 still reports only the first qualifying success per strict group per run.
+
+## Verify
 
 ```powershell
 $env:PYTHONPATH = (Join-Path (Get-Location) 'src')
@@ -82,4 +110,4 @@ Tests use temporary databases. Avoid using the existing `minisoc.db` for experim
 
 ## Current limits
 
-The CLI reruns detection over all stored events, so it may print the same alert again when a reimport inserts zero events. Persistent alert storage and cross-run alert deduplication are not implemented. Native EVTX ingestion and direct collection from the host Security channel are not implemented; the current PowerShell session could not read that channel. Event 4733 and other group changes remain unsupported. The public authentication-only sample produces zero DET-001 through DET-005 alerts; it contains no 4720, 4732, or 1102 telemetry. DET-006 password spraying remains a future optional enhancement. See `architecture.md` and `docs/detection-coverage.md` for details.
+The CLI reruns detection over all stored events, so it may print the same matched alert again when a reimport inserts zero events. With `--persist-alerts`, exact matches are deduplicated in SQLite; incident-level consolidation is not implemented. Native EVTX ingestion and direct collection from the host Security channel are not implemented; the current PowerShell session could not read that channel. Event 4733 and other group changes remain unsupported. The public authentication-only sample produces zero DET-001 through DET-005 matches and zero persisted alerts; it contains no 4720, 4732, or 1102 telemetry. DET-006 password spraying remains optional future work. See `architecture.md` and `docs/detection-coverage.md` for details.

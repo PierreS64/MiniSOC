@@ -44,7 +44,7 @@ def test_v2_requires_explicit_migration_and_preserves_all_values(tmp_path):
     assert row["ingested_at"] == "2026-01-15T10:01:00Z"
     assert all(row[name] is None for name in storage.ACCOUNT_COLUMNS)
     with sqlite3.connect(path) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
 
