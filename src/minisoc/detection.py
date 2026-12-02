@@ -1,7 +1,7 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from minisoc.rules import DetectionRule, SequenceRule, load_rule
+from minisoc.rules import DetectionRule, SequenceRule, SingleEventRule, load_rule
 
 
 def detect_multiple_failed_logins(events, rule: DetectionRule | None = None):
@@ -145,18 +145,83 @@ def detect_success_after_failures(events, rule: SequenceRule):
     ))
 
 
+def detect_single_events(events, rule: SingleEventRule):
+    """Emit one source-scoped alert for each matching management event."""
+    if not isinstance(rule, SingleEventRule):
+        raise TypeError("rule must be a validated SingleEventRule.")
+    if not rule.enabled:
+        return []
+    selected = sorted(
+        (event for event in events if event["event_id"] == rule.event_id),
+        key=lambda event: (
+            datetime.fromisoformat(event["timestamp"]),
+            event["source"], event["event_identifier"],
+        ),
+    )
+    alerts = []
+    seen = set()
+    sensitive_groups = dict(rule.sensitive_groups)
+    for event in selected:
+        identity = (event["source"], event["event_identifier"])
+        if identity in seen:
+            continue
+        seen.add(identity)
+        alert = {
+            "rule_id": rule.rule_id,
+            "rule_name": rule.name,
+            "severity": rule.severity,
+            "timestamp": event["timestamp"],
+            "host": event["host"],
+            "source": event["source"],
+            "actor": {
+                "user": event.get("actor_user"),
+                "domain": event.get("actor_domain"),
+                "sid": event.get("actor_sid"),
+                "logon_id": event.get("actor_logon_id"),
+            },
+            "evidence": _evidence(event),
+            "mitre_attack": list(rule.mitre_attack),
+        }
+        if rule.rule_id == "DET-003":
+            alert["new_account"] = {
+                "user": event["user"],
+                "domain": event.get("domain"),
+                "sid": event.get("target_sid"),
+            }
+        else:
+            group_sid = event.get("target_sid")
+            group_label = sensitive_groups.get(group_sid)
+            if group_label is not None:
+                alert["severity"] = rule.sensitive_severity
+            alert["target_group"] = {
+                "name": event["user"],
+                "domain": event.get("domain"),
+                "sid": group_sid,
+            }
+            alert["member"] = {
+                "name": event.get("member_name"),
+                "sid": event.get("member_sid"),
+            }
+            alert["sensitive_group"] = group_label is not None
+            alert["configured_group_label"] = group_label
+        alerts.append(alert)
+    return alerts
+
+
 def detect_events(events, rules):
     """Run validated rules over one stored-event snapshot in rule order."""
     alerts = []
     seen = set()
     for rule in rules:
-        if not isinstance(rule, (DetectionRule, SequenceRule)):
+        if not isinstance(rule, (DetectionRule, SequenceRule, SingleEventRule)):
             raise TypeError("rules must contain validated detection rules.")
         if rule.rule_id in seen:
             raise ValueError(f"Duplicate rule ID: {rule.rule_id}.")
         seen.add(rule.rule_id)
         if isinstance(rule, DetectionRule):
             alerts.extend(detect_multiple_failed_logins(events, rule))
-        else:
+        elif isinstance(rule, SequenceRule):
             alerts.extend(detect_success_after_failures(events, rule))
+        else:
+            alerts.extend(detect_single_events(events, rule))
     return alerts

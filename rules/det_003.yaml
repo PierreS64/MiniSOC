@@ -1,0 +1,12 @@
+rule_id: DET-003
+name: New User Account
+description: A Windows user account creation event was recorded.
+enabled: true
+severity: medium
+detection_type: single_event
+event_id: 4720
+false_positives:
+  - Employee onboarding or authorized service account provisioning.
+  - Automated or administrative account creation approved by change control.
+mitre_attack:
+  - T1136

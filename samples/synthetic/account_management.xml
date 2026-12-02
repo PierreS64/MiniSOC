@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic MiniSOC Day 7 fixture; no host account or group was changed. -->
+<Events xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Security-Auditing" /><EventID>4720</EventID><TimeCreated SystemTime="2026-01-15T13:00:00Z" /><EventRecordID>2001</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+    <EventData><Data Name="SubjectUserName">operator</Data><Data Name="SubjectUserSid">S-1-5-21-100-200-300-500</Data><Data Name="SubjectDomainName">WIN-ACC01</Data><Data Name="SubjectLogonId">0x123</Data><Data Name="TargetUserName">newhire</Data><Data Name="TargetSid">S-1-5-21-100-200-300-1001</Data><Data Name="TargetDomainName">WIN-ACC01</Data></EventData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Security-Auditing" /><EventID>4720</EventID><TimeCreated SystemTime="2026-01-15T13:01:00Z" /><EventRecordID>2002</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+    <EventData><Data Name="TargetUserName">svc-build</Data><Data Name="TargetDomainName">CONTOSO</Data><Data Name="SubjectUserName">-</Data></EventData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Security-Auditing" /><EventID>4732</EventID><TimeCreated SystemTime="2026-01-15T13:02:00Z" /><EventRecordID>2003</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+    <EventData><Data Name="SubjectUserName">operator</Data><Data Name="SubjectUserSid">S-1-5-21-100-200-300-500</Data><Data Name="SubjectDomainName">WIN-ACC01</Data><Data Name="SubjectLogonId">0x123</Data><Data Name="TargetUserName">Administrators</Data><Data Name="TargetSid">S-1-5-32-544</Data><Data Name="TargetDomainName">Builtin</Data><Data Name="MemberName">-</Data><Data Name="MemberSid">S-1-5-21-100-200-300-1001</Data></EventData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Security-Auditing" /><EventID>4732</EventID><TimeCreated SystemTime="2026-01-15T13:03:00Z" /><EventRecordID>2004</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+    <EventData><Data Name="SubjectUserName">operator</Data><Data Name="TargetUserName">Project Readers</Data><Data Name="TargetSid">S-1-5-32-545</Data><Data Name="TargetDomainName">WIN-ACC01</Data><Data Name="MemberName">CN=newhire,CN=Users,DC=example,DC=local</Data><Data Name="MemberSid">S-1-5-21-100-200-300-1001</Data></EventData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Security-Auditing" /><EventID>4732</EventID><TimeCreated SystemTime="2026-01-15T13:04:00Z" /><EventRecordID>2005</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+    <EventData><Data Name="SubjectUserName">opérateur</Data><Data Name="TargetUserName">Administrateurs</Data><Data Name="TargetSid">S-1-5-32-544</Data><Data Name="TargetDomainName">Builtin</Data><Data Name="MemberName">CN=autre,CN=Users,DC=example,DC=local</Data><Data Name="MemberSid">S-1-5-21-100-200-300-1002</Data></EventData>
+  </Event>
+  <Event>
+    <System><Provider Name="Microsoft-Windows-Security-Auditing" /><EventID>4732</EventID><TimeCreated SystemTime="2026-01-15T13:05:00Z" /><EventRecordID>2006</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+    <EventData><Data Name="SubjectUserName">operator</Data><Data Name="TargetUserName">Unknown Group</Data><Data Name="TargetDomainName">WIN-ACC01</Data><Data Name="MemberName">CN=newhire,CN=Users,DC=example,DC=local</Data><Data Name="MemberSid">-</Data></EventData>
+  </Event>
+</Events>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic invalid fixture: 4720 has no TargetUserName. -->
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System><EventID>4720</EventID><TimeCreated SystemTime="2026-01-15T13:06:00Z" /><EventRecordID>2099</EventRecordID><Channel>Security</Channel><Computer>WIN-ACC01</Computer></System>
+  <EventData><Data Name="SubjectUserName">operator</Data><Data Name="TargetSid">S-1-5-21-100-200-300-1003</Data></EventData>
+</Event>

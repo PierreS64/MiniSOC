@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 OPTIONAL_TEXT_FIELDS = (
     "provider", "channel", "domain", "status", "sub_status",
     "workstation_name", "authentication_package",
+    "actor_user", "actor_sid", "actor_domain", "actor_logon_id",
+    "target_sid", "member_name", "member_sid",
 )
 
 
@@ -103,4 +105,8 @@ def normalize_event(raw_event):
             result[field] = _optional_text(raw_event[field], field)
     if "logon_type" in raw_event:
         result["logon_type"] = _logon_type(raw_event["logon_type"])
+    if event_id == 4732 and not (
+        result.get("member_name") or result.get("member_sid")
+    ):
+        raise ValueError("4732 requires member_name or member_sid.")
     return result

@@ -21,6 +21,10 @@ SEQUENCE_FIELDS = frozenset({
     "failure_threshold", "window_seconds", "correlate_by",
     "false_positives", "mitre_attack",
 })
+SINGLE_FIELDS = frozenset({
+    "rule_id", "name", "description", "enabled", "severity",
+    "detection_type", "event_id", "false_positives", "mitre_attack",
+})
 REQUIRED_FIELDS = frozenset({
     "rule_id", "enabled", "severity", "event_id", "threshold",
     "window_minutes", "group_by",
@@ -57,6 +61,23 @@ class SequenceRule:
     correlate_by: tuple[str, ...]
     false_positives: tuple[str, ...]
     mitre_attack: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SingleEventRule:
+    """A validated account-management event rule."""
+
+    rule_id: str
+    name: str
+    description: str
+    enabled: bool
+    severity: str
+    detection_type: str
+    event_id: int
+    false_positives: tuple[str, ...]
+    mitre_attack: tuple[str, ...]
+    sensitive_groups: tuple[tuple[str, str], ...] = ()
+    sensitive_severity: str | None = None
 
 
 def _validate_severity_and_enabled(data):
@@ -175,8 +196,71 @@ def _validate_sequence_rule(data):
     )
 
 
-def validate_rule(data: object) -> DetectionRule | SequenceRule:
-    """Validate a project-specific threshold or sequence rule."""
+def _validate_single_rule(data):
+    rule_id = data["rule_id"]
+    required = SINGLE_FIELDS | (
+        {"sensitive_groups", "sensitive_severity"}
+        if rule_id == "DET-004" else set()
+    )
+    missing = required - data.keys()
+    extra = data.keys() - required
+    if missing:
+        raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
+    if extra:
+        raise ValueError(f"Unknown rule fields: {', '.join(sorted(map(str, extra)))}")
+    if data["detection_type"] != "single_event":
+        raise ValueError("detection_type must be single_event.")
+    _validate_severity_and_enabled(data)
+    for field in ("name", "description"):
+        if not isinstance(data[field], str) or not data[field].strip():
+            raise ValueError(f"{field} must be a non-empty string.")
+    expected_id = 4720 if rule_id == "DET-003" else 4732
+    if type(data["event_id"]) is not int or data["event_id"] != expected_id:
+        raise ValueError(f"{rule_id} event_id must be {expected_id}.")
+    for field in ("false_positives", "mitre_attack"):
+        value = data[field]
+        if not isinstance(value, list) or any(
+            not isinstance(item, str) or not item.strip() for item in value
+        ):
+            raise ValueError(f"{field} must be a list of non-empty strings.")
+    if not data["mitre_attack"] or any(
+        re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", item) is None
+        for item in data["mitre_attack"]
+    ):
+        raise ValueError("mitre_attack must contain ATT&CK technique IDs.")
+    sensitive_groups = ()
+    sensitive_severity = None
+    if rule_id == "DET-004":
+        groups = data["sensitive_groups"]
+        if not isinstance(groups, dict) or any(
+            not isinstance(sid, str)
+            or re.fullmatch(r"S-1-[0-9]+(?:-[0-9]+)+", sid) is None
+            or not isinstance(label, str) or not label.strip()
+            for sid, label in groups.items()
+        ):
+            raise ValueError("sensitive_groups must map valid SIDs to labels.")
+        sensitive_groups = tuple(sorted(groups.items()))
+        sensitive_severity = data["sensitive_severity"]
+        if (not isinstance(sensitive_severity, str)
+                or sensitive_severity not in ALLOWED_SEVERITIES):
+            raise ValueError("sensitive_severity must be a valid severity.")
+        severity_order = ("low", "medium", "high", "critical")
+        if severity_order.index(sensitive_severity) < severity_order.index(data["severity"]):
+            raise ValueError("sensitive_severity must not be lower than severity.")
+    return SingleEventRule(
+        rule_id=rule_id, name=data["name"],
+        description=data["description"], enabled=data["enabled"],
+        severity=data["severity"], detection_type="single_event",
+        event_id=data["event_id"],
+        false_positives=tuple(data["false_positives"]),
+        mitre_attack=tuple(data["mitre_attack"]),
+        sensitive_groups=sensitive_groups,
+        sensitive_severity=sensitive_severity,
+    )
+
+
+def validate_rule(data: object) -> DetectionRule | SequenceRule | SingleEventRule:
+    """Validate a project-specific threshold, sequence, or single-event rule."""
     if not isinstance(data, dict):
         raise ValueError("Rule configuration must be a YAML mapping.")
     rule_id = data.get("rule_id")
@@ -184,12 +268,16 @@ def validate_rule(data: object) -> DetectionRule | SequenceRule:
         if "detection_type" not in data:
             raise ValueError("rule_id DET-002 requires detection_type: sequence.")
         return _validate_sequence_rule(data)
+    if rule_id in ("DET-003", "DET-004"):
+        return _validate_single_rule(data)
     if rule_id == "DET-001" or rule_id is None:
         return _validate_threshold_rule(data)
-    raise ValueError("rule_id must be DET-001 or DET-002.")
+    raise ValueError("rule_id must be DET-001, DET-002, DET-003 or DET-004.")
 
 
-def load_rule(path: str | Path = DEFAULT_RULE_PATH) -> DetectionRule | SequenceRule:
+def load_rule(
+    path: str | Path = DEFAULT_RULE_PATH,
+) -> DetectionRule | SequenceRule | SingleEventRule:
     """Parse one YAML rule safely and validate its complete schema."""
     path = Path(path)
     try:

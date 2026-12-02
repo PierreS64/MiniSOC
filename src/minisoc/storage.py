@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 LEGACY_COLUMNS = (
     "timestamp", "event_id", "host", "user", "source_ip", "source",
     "event_identifier",
@@ -14,8 +14,13 @@ METADATA_COLUMNS = (
     "provider", "channel", "domain", "logon_type", "status", "sub_status",
     "workstation_name", "authentication_package",
 )
-EVENT_COLUMNS = LEGACY_COLUMNS + METADATA_COLUMNS
-STORED_COLUMNS = EVENT_COLUMNS + ("ingested_at",)
+ACCOUNT_COLUMNS = (
+    "actor_user", "actor_sid", "actor_domain", "actor_logon_id",
+    "target_sid", "member_name", "member_sid",
+)
+V2_COLUMNS = LEGACY_COLUMNS + METADATA_COLUMNS + ("ingested_at",)
+STORED_COLUMNS = V2_COLUMNS + ACCOUNT_COLUMNS
+EVENT_COLUMNS = tuple(name for name in STORED_COLUMNS if name != "ingested_at")
 LEGACY_SPEC = (
     ("timestamp", "TEXT", 1), ("event_id", "INTEGER", 1),
     ("host", "TEXT", 1), ("user", "TEXT", 1),
@@ -41,6 +46,13 @@ CREATE TABLE events (
     workstation_name TEXT,
     authentication_package TEXT,
     ingested_at TEXT,
+    actor_user TEXT,
+    actor_sid TEXT,
+    actor_domain TEXT,
+    actor_logon_id TEXT,
+    target_sid TEXT,
+    member_name TEXT,
+    member_sid TEXT,
     UNIQUE (source, event_identifier)
 )"""
 
@@ -50,6 +62,7 @@ EXTRA_COLUMN_TYPES = {
     "workstation_name": "TEXT", "authentication_package": "TEXT",
     "ingested_at": "TEXT",
 }
+ACCOUNT_COLUMN_TYPES = {name: "TEXT" for name in ACCOUNT_COLUMNS}
 
 
 def _columns(conn):
@@ -89,12 +102,14 @@ def _check_supported_version(conn):
             f"Database schema version {version} requires explicit migration; "
             "use migrate_db() on a backed-up copy."
         )
-    v2_spec = LEGACY_SPEC + tuple(
+    v3_spec = LEGACY_SPEC + tuple(
         (name, column_type, 0)
-        for name, column_type in EXTRA_COLUMN_TYPES.items()
+        for name, column_type in (
+            list(EXTRA_COLUMN_TYPES.items()) + list(ACCOUNT_COLUMN_TYPES.items())
+        )
     )
-    if not _schema_matches(conn, v2_spec) or not _has_identity_constraint(conn):
-        raise ValueError("Database schema does not match MiniSOC V2.")
+    if not _schema_matches(conn, v3_spec) or not _has_identity_constraint(conn):
+        raise ValueError("Database schema does not match MiniSOC V3.")
 
 
 def _create_indexes(conn):
@@ -112,7 +127,7 @@ def _check_integrity(conn):
 
 
 def init_db(db_path):
-    """Create V2, or validate V2; never upgrade an existing database."""
+    """Create V3, or validate V3; never upgrade an existing database."""
     conn = sqlite3.connect(db_path)
     try:
         version = _version(conn)
@@ -138,7 +153,7 @@ def init_db(db_path):
 
 
 def migrate_db(db_path):
-    """Explicitly upgrade a legacy seven-column database in one transaction.
+    """Explicitly upgrade a recognizable V1 or V2 database in one transaction.
 
     The caller owns backup and target selection. This function is never invoked
     by the CLI or init_db.
@@ -150,13 +165,21 @@ def migrate_db(db_path):
             _check_supported_version(conn)
             _check_integrity(conn)
             return False
-        if version not in (0, 1):
+        if version not in (0, 1, 2):
             raise ValueError(f"Unsupported database schema version: {version}.")
-        if not _schema_matches(conn, LEGACY_SPEC) or not _has_identity_constraint(conn):
-            raise ValueError("Legacy database schema does not match MiniSOC V1.")
+        v2_spec = LEGACY_SPEC + tuple(
+            (name, column_type, 0)
+            for name, column_type in EXTRA_COLUMN_TYPES.items()
+        )
+        expected = v2_spec if version == 2 else LEGACY_SPEC
+        if not _schema_matches(conn, expected) or not _has_identity_constraint(conn):
+            raise ValueError(f"Legacy database schema does not match MiniSOC V{version or 1}.")
         conn.execute("BEGIN IMMEDIATE")
         try:
-            for name, column_type in EXTRA_COLUMN_TYPES.items():
+            additions = list(ACCOUNT_COLUMN_TYPES.items())
+            if version < 2:
+                additions = list(EXTRA_COLUMN_TYPES.items()) + additions
+            for name, column_type in additions:
                 conn.execute(f"ALTER TABLE events ADD COLUMN {name} {column_type}")
             _create_indexes(conn)
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -188,7 +211,10 @@ def insert_events(db_path, events):
                 cursor = conn.execute(
                     f"INSERT INTO events ({fields}) VALUES ({placeholders}) "
                     "ON CONFLICT (source, event_identifier) DO NOTHING",
-                    values + (ingested_at,),
+                    tuple(
+                        ingested_at if name == "ingested_at" else event.get(name)
+                        for name in STORED_COLUMNS
+                    ),
                 )
                 if cursor.rowcount:
                     inserted_count += 1

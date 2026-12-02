@@ -12,7 +12,9 @@ WINDOWS_EVENT_NAMESPACE = "http://schemas.microsoft.com/win/2004/08/events/event
 MAX_XML_BYTES = 5_000_000
 MAX_XML_EVENTS = 10_000
 AUTHENTICATION_EVENT_IDS = frozenset({4624, 4625})
-WINDOWS_DATA_FIELDS = {
+ACCOUNT_EVENT_IDS = frozenset({4720, 4732})
+SUPPORTED_EVENT_IDS = AUTHENTICATION_EVENT_IDS | ACCOUNT_EVENT_IDS
+AUTH_DATA_FIELDS = {
     "TargetUserName": "user",
     "IpAddress": "source_ip",
     "TargetDomainName": "domain",
@@ -21,6 +23,17 @@ WINDOWS_DATA_FIELDS = {
     "SubStatus": "sub_status",
     "WorkstationName": "workstation_name",
     "AuthenticationPackageName": "authentication_package",
+}
+ACCOUNT_DATA_FIELDS = {
+    "TargetUserName": "user",
+    "TargetDomainName": "domain",
+    "TargetSid": "target_sid",
+    "SubjectUserName": "actor_user",
+    "SubjectUserSid": "actor_sid",
+    "SubjectDomainName": "actor_domain",
+    "SubjectLogonId": "actor_logon_id",
+    "MemberName": "member_name",
+    "MemberSid": "member_sid",
 }
 
 
@@ -141,11 +154,15 @@ def _parse_windows_event(event, index):
         raise ValueError(
             f"XML event at index {index}: invalid System/EventID."
         ) from exc
-    if event_id not in AUTHENTICATION_EVENT_IDS:
+    if event_id not in SUPPORTED_EVENT_IDS:
         raise ValueError(
             f"XML event at index {index}: unsupported EventID {event_id}; "
-            "only 4624 and 4625 are supported."
+            "only 4624, 4625, 4720 and 4732 are supported."
         )
+    field_map = (
+        AUTH_DATA_FIELDS if event_id in AUTHENTICATION_EVENT_IDS
+        else ACCOUNT_DATA_FIELDS
+    )
 
     time_created = event.find("/".join(
         _xml_name(namespace, part) for part in ("System", "TimeCreated")
@@ -181,7 +198,7 @@ def _parse_windows_event(event, index):
     )
     for field in event.findall(data_path):
         name = field.get("Name")
-        if name in WINDOWS_DATA_FIELDS:
+        if name in field_map:
             if name in data:
                 raise ValueError(
                     f"XML event at index {index}: duplicate EventData/{name}."
@@ -206,7 +223,7 @@ def _parse_windows_event(event, index):
     if provider_element is not None:
         raw_event["provider"] = provider_element.get("Name")
     raw_event["channel"] = channel
-    for xml_name, field_name in WINDOWS_DATA_FIELDS.items():
+    for xml_name, field_name in field_map.items():
         if field_name in ("user", "source_ip"):
             continue
         if xml_name in data:
