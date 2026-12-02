@@ -1,0 +1,241 @@
+[
+  {
+    "alert_id": "ALR-8d22fa34d8593b6b0c6c888d1ebbfada6e34ff567679da37cc2ad157e57aee1a",
+    "alert_fingerprint": "8d22fa34d8593b6b0c6c888d1ebbfada6e34ff567679da37cc2ad157e57aee1a",
+    "rule_id": "DET-005",
+    "rule_name": "Security Audit Log Cleared",
+    "rule_config_fingerprint": "a2fd562988fd241fd5e35aed4ef8ace307e693c5d3d93b9977a0c3a30e0db917",
+    "severity": "high",
+    "status": "in_progress",
+    "disposition": "undetermined",
+    "host": "WIN-AUDIT01",
+    "account": "operator",
+    "event_time_start": "2026-01-15T15:00:00.123456Z",
+    "event_time_end": "2026-01-15T15:00:00.123456Z",
+    "created_at": "2026-12-02T14:14:18.169991Z",
+    "updated_at": "2026-12-02T14:14:19.049573Z",
+    "detection_context": {
+      "actor": {
+        "domain": "WIN-AUDIT01",
+        "logon_id": "0xabc",
+        "sid": "S-1-5-21-100-200-300-500",
+        "user": "operator"
+      },
+      "attack_metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1685/005/",
+          "tactic": "Defense Impairment",
+          "technique_id": "T1685.005",
+          "technique_name": "Disable or Modify Tools: Clear Windows Event Logs",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "channel": "Security",
+      "evidence": {
+        "event_identifier": "4001",
+        "source": "windows:WIN-AUDIT01:Security",
+        "timestamp": "2026-01-15T15:00:00.123456Z"
+      },
+      "host": "WIN-AUDIT01",
+      "mitre_attack": [
+        "T1685.005"
+      ],
+      "provider": "Microsoft-Windows-Eventlog",
+      "rule_id": "DET-005",
+      "rule_name": "Security Audit Log Cleared",
+      "severity": "high",
+      "source": "windows:WIN-AUDIT01:Security",
+      "timestamp": "2026-01-15T15:00:00.123456Z"
+    },
+    "mitre_attack": {
+      "metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1685/005/",
+          "tactic": "Defense Impairment",
+          "technique_id": "T1685.005",
+          "technique_name": "Disable or Modify Tools: Clear Windows Event Logs",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "technique_ids": [
+        "T1685.005"
+      ]
+    },
+    "evidence": [
+      {
+        "ordinal": 0,
+        "source": "windows:WIN-AUDIT01:Security",
+        "event_identifier": "4001",
+        "event_time": "2026-01-15T15:00:00.123456Z"
+      }
+    ],
+    "activity": [
+      {
+        "activity_id": 1,
+        "action": "status",
+        "previous_value": "new",
+        "new_value": "in_progress",
+        "note": null,
+        "created_at": "2026-12-02T14:14:18.821496Z"
+      },
+      {
+        "activity_id": 2,
+        "action": "note",
+        "previous_value": null,
+        "new_value": null,
+        "note": "DEMO ONLY: reviewing synthetic investigation IR-003",
+        "created_at": "2026-12-02T14:14:19.049573Z"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALR-44860f27c5ed3e3fe5a21b7085f708317f1148d131b285a2b7eac0722947201e",
+    "alert_fingerprint": "44860f27c5ed3e3fe5a21b7085f708317f1148d131b285a2b7eac0722947201e",
+    "rule_id": "DET-005",
+    "rule_name": "Security Audit Log Cleared",
+    "rule_config_fingerprint": "a2fd562988fd241fd5e35aed4ef8ace307e693c5d3d93b9977a0c3a30e0db917",
+    "severity": "high",
+    "status": "new",
+    "disposition": "undetermined",
+    "host": "WIN-AUDIT01",
+    "account": "admin",
+    "event_time_start": "2026-01-15T15:01:00Z",
+    "event_time_end": "2026-01-15T15:01:00Z",
+    "created_at": "2026-12-02T14:14:18.170990Z",
+    "updated_at": "2026-12-02T14:14:18.170990Z",
+    "detection_context": {
+      "actor": {
+        "domain": "LAB",
+        "logon_id": "0xdef",
+        "sid": "S-1-5-21-100-200-300-501",
+        "user": "admin"
+      },
+      "attack_metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1685/005/",
+          "tactic": "Defense Impairment",
+          "technique_id": "T1685.005",
+          "technique_name": "Disable or Modify Tools: Clear Windows Event Logs",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "channel": "Security",
+      "evidence": {
+        "event_identifier": "4002",
+        "source": "windows:WIN-AUDIT01:Security",
+        "timestamp": "2026-01-15T15:01:00Z"
+      },
+      "host": "WIN-AUDIT01",
+      "mitre_attack": [
+        "T1685.005"
+      ],
+      "provider": "Microsoft-Windows-Eventlog",
+      "rule_id": "DET-005",
+      "rule_name": "Security Audit Log Cleared",
+      "severity": "high",
+      "source": "windows:WIN-AUDIT01:Security",
+      "timestamp": "2026-01-15T15:01:00Z"
+    },
+    "mitre_attack": {
+      "metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1685/005/",
+          "tactic": "Defense Impairment",
+          "technique_id": "T1685.005",
+          "technique_name": "Disable or Modify Tools: Clear Windows Event Logs",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "technique_ids": [
+        "T1685.005"
+      ]
+    },
+    "evidence": [
+      {
+        "ordinal": 0,
+        "source": "windows:WIN-AUDIT01:Security",
+        "event_identifier": "4002",
+        "event_time": "2026-01-15T15:01:00Z"
+      }
+    ],
+    "activity": []
+  },
+  {
+    "alert_id": "ALR-06def9691ff2e068a785de323140344a54604127ecbf5a875e5e1a4e41b48415",
+    "alert_fingerprint": "06def9691ff2e068a785de323140344a54604127ecbf5a875e5e1a4e41b48415",
+    "rule_id": "DET-005",
+    "rule_name": "Security Audit Log Cleared",
+    "rule_config_fingerprint": "a2fd562988fd241fd5e35aed4ef8ace307e693c5d3d93b9977a0c3a30e0db917",
+    "severity": "high",
+    "status": "new",
+    "disposition": "undetermined",
+    "host": "WIN-AUDIT01",
+    "account": "S-1-5-21-100-200-300-502",
+    "event_time_start": "2026-01-15T15:02:00Z",
+    "event_time_end": "2026-01-15T15:02:00Z",
+    "created_at": "2026-12-02T14:14:18.170990Z",
+    "updated_at": "2026-12-02T14:14:18.170990Z",
+    "detection_context": {
+      "actor": {
+        "domain": null,
+        "logon_id": null,
+        "sid": "S-1-5-21-100-200-300-502",
+        "user": null
+      },
+      "attack_metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1685/005/",
+          "tactic": "Defense Impairment",
+          "technique_id": "T1685.005",
+          "technique_name": "Disable or Modify Tools: Clear Windows Event Logs",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "channel": "Security",
+      "evidence": {
+        "event_identifier": "4003",
+        "source": "windows:WIN-AUDIT01:Security",
+        "timestamp": "2026-01-15T15:02:00Z"
+      },
+      "host": "WIN-AUDIT01",
+      "mitre_attack": [
+        "T1685.005"
+      ],
+      "provider": "Microsoft-Windows-Eventlog",
+      "rule_id": "DET-005",
+      "rule_name": "Security Audit Log Cleared",
+      "severity": "high",
+      "source": "windows:WIN-AUDIT01:Security",
+      "timestamp": "2026-01-15T15:02:00Z"
+    },
+    "mitre_attack": {
+      "metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1685/005/",
+          "tactic": "Defense Impairment",
+          "technique_id": "T1685.005",
+          "technique_name": "Disable or Modify Tools: Clear Windows Event Logs",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "technique_ids": [
+        "T1685.005"
+      ]
+    },
+    "evidence": [
+      {
+        "ordinal": 0,
+        "source": "windows:WIN-AUDIT01:Security",
+        "event_identifier": "4003",
+        "event_time": "2026-01-15T15:02:00Z"
+      }
+    ],
+    "activity": []
+  }
+]

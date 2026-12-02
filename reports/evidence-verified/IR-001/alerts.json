@@ -1,0 +1,335 @@
+[
+  {
+    "alert_id": "ALR-71cbbf73f2595642e6c6eccfdb7b39e71613bd9ac1efe1250217c1ab9dbad501",
+    "alert_fingerprint": "71cbbf73f2595642e6c6eccfdb7b39e71613bd9ac1efe1250217c1ab9dbad501",
+    "rule_id": "DET-001",
+    "rule_name": "Multiple Failed Logins",
+    "rule_config_fingerprint": "b9fc64e51fcb7696c274f65780ba11111f7f8d533a9c9ec3cf7ac5c290f1255a",
+    "severity": "medium",
+    "status": "new",
+    "disposition": "undetermined",
+    "host": "PC-A",
+    "account": "admin",
+    "event_time_start": "2026-01-15T10:00:00Z",
+    "event_time_end": "2026-01-15T10:02:00Z",
+    "created_at": "2026-12-02T14:14:12.690780Z",
+    "updated_at": "2026-12-02T14:14:12.690780Z",
+    "detection_context": {
+      "attack_metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1110/",
+          "tactic": "Credential Access",
+          "technique_id": "T1110",
+          "technique_name": "Brute Force",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "end_time": "2026-01-15T10:02:00Z",
+      "event_identifiers": [
+        "day6-001",
+        "day6-002",
+        "day6-003"
+      ],
+      "evidence": [
+        {
+          "event_identifier": "day6-001",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T10:00:00Z"
+        },
+        {
+          "event_identifier": "day6-002",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T10:01:00Z"
+        },
+        {
+          "event_identifier": "day6-003",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T10:02:00Z"
+        }
+      ],
+      "group_by": {
+        "host": "PC-A",
+        "user": "admin"
+      },
+      "host": "PC-A",
+      "mitre_attack": [
+        "T1110"
+      ],
+      "rule_id": "DET-001",
+      "rule_name": "Multiple Failed Logins",
+      "severity": "medium",
+      "start_time": "2026-01-15T10:00:00Z",
+      "user": "admin"
+    },
+    "mitre_attack": {
+      "metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1110/",
+          "tactic": "Credential Access",
+          "technique_id": "T1110",
+          "technique_name": "Brute Force",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "technique_ids": [
+        "T1110"
+      ]
+    },
+    "evidence": [
+      {
+        "ordinal": 0,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-001",
+        "event_time": "2026-01-15T10:00:00Z"
+      },
+      {
+        "ordinal": 1,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-002",
+        "event_time": "2026-01-15T10:01:00Z"
+      },
+      {
+        "ordinal": 2,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-003",
+        "event_time": "2026-01-15T10:02:00Z"
+      }
+    ],
+    "activity": []
+  },
+  {
+    "alert_id": "ALR-3b83241883d1cc98f0ae7f66897d007defaa426f397657e5726960dae34ece53",
+    "alert_fingerprint": "3b83241883d1cc98f0ae7f66897d007defaa426f397657e5726960dae34ece53",
+    "rule_id": "DET-002",
+    "rule_name": "Successful Login After Multiple Failures",
+    "rule_config_fingerprint": "14b3c23dba617cb9f327074a848c1cfccd040910999b7fdf414a148953cf33ce",
+    "severity": "high",
+    "status": "in_progress",
+    "disposition": "undetermined",
+    "host": "PC-A",
+    "account": "admin",
+    "event_time_start": "2026-01-15T10:00:00Z",
+    "event_time_end": "2026-01-15T10:03:00Z",
+    "created_at": "2026-12-02T14:14:12.693114Z",
+    "updated_at": "2026-12-02T14:14:13.628764Z",
+    "detection_context": {
+      "attack_metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1110/",
+          "tactic": "Credential Access",
+          "technique_id": "T1110",
+          "technique_name": "Brute Force",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "correlation": {
+        "authentication_package": "NTLM",
+        "domain": "CONTOSO",
+        "host": "PC-A",
+        "logon_type": 3,
+        "source": "synthetic-day6",
+        "source_ip": "192.0.2.10",
+        "user": "admin",
+        "workstation_name": "WKS-1"
+      },
+      "domain": "CONTOSO",
+      "end_time": "2026-01-15T10:03:00Z",
+      "failed_events": [
+        {
+          "event_identifier": "day6-001",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T10:00:00Z"
+        },
+        {
+          "event_identifier": "day6-002",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T10:01:00Z"
+        },
+        {
+          "event_identifier": "day6-003",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T10:02:00Z"
+        }
+      ],
+      "failure_count": 3,
+      "host": "PC-A",
+      "mitre_attack": [
+        "T1110"
+      ],
+      "rule_id": "DET-002",
+      "rule_name": "Successful Login After Multiple Failures",
+      "severity": "high",
+      "source_ip": "192.0.2.10",
+      "start_time": "2026-01-15T10:00:00Z",
+      "success_event": {
+        "event_identifier": "day6-004",
+        "source": "synthetic-day6",
+        "timestamp": "2026-01-15T10:03:00Z"
+      },
+      "success_time": "2026-01-15T10:03:00Z",
+      "user": "admin"
+    },
+    "mitre_attack": {
+      "metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1110/",
+          "tactic": "Credential Access",
+          "technique_id": "T1110",
+          "technique_name": "Brute Force",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "technique_ids": [
+        "T1110"
+      ]
+    },
+    "evidence": [
+      {
+        "ordinal": 0,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-001",
+        "event_time": "2026-01-15T10:00:00Z"
+      },
+      {
+        "ordinal": 1,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-002",
+        "event_time": "2026-01-15T10:01:00Z"
+      },
+      {
+        "ordinal": 2,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-003",
+        "event_time": "2026-01-15T10:02:00Z"
+      },
+      {
+        "ordinal": 3,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-004",
+        "event_time": "2026-01-15T10:03:00Z"
+      }
+    ],
+    "activity": [
+      {
+        "activity_id": 1,
+        "action": "status",
+        "previous_value": "new",
+        "new_value": "in_progress",
+        "note": null,
+        "created_at": "2026-12-02T14:14:13.391827Z"
+      },
+      {
+        "activity_id": 2,
+        "action": "note",
+        "previous_value": null,
+        "new_value": null,
+        "note": "DEMO ONLY: reviewing synthetic investigation IR-001",
+        "created_at": "2026-12-02T14:14:13.628764Z"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALR-05900a34cf1a7d4c4b6586c17d39549de6fad63106603e490a7f54c7ad71ce84",
+    "alert_fingerprint": "05900a34cf1a7d4c4b6586c17d39549de6fad63106603e490a7f54c7ad71ce84",
+    "rule_id": "DET-001",
+    "rule_name": "Multiple Failed Logins",
+    "rule_config_fingerprint": "b9fc64e51fcb7696c274f65780ba11111f7f8d533a9c9ec3cf7ac5c290f1255a",
+    "severity": "medium",
+    "status": "new",
+    "disposition": "undetermined",
+    "host": "PC-E",
+    "account": "bob",
+    "event_time_start": "2026-01-15T12:00:00Z",
+    "event_time_end": "2026-01-15T12:02:00Z",
+    "created_at": "2026-12-02T14:14:12.693114Z",
+    "updated_at": "2026-12-02T14:14:12.693114Z",
+    "detection_context": {
+      "attack_metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1110/",
+          "tactic": "Credential Access",
+          "technique_id": "T1110",
+          "technique_name": "Brute Force",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "end_time": "2026-01-15T12:02:00Z",
+      "event_identifiers": [
+        "day6-011",
+        "day6-012",
+        "day6-013"
+      ],
+      "evidence": [
+        {
+          "event_identifier": "day6-011",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T12:00:00Z"
+        },
+        {
+          "event_identifier": "day6-012",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T12:01:00Z"
+        },
+        {
+          "event_identifier": "day6-013",
+          "source": "synthetic-day6",
+          "timestamp": "2026-01-15T12:02:00Z"
+        }
+      ],
+      "group_by": {
+        "host": "PC-E",
+        "user": "bob"
+      },
+      "host": "PC-E",
+      "mitre_attack": [
+        "T1110"
+      ],
+      "rule_id": "DET-001",
+      "rule_name": "Multiple Failed Logins",
+      "severity": "medium",
+      "start_time": "2026-01-15T12:00:00Z",
+      "user": "bob"
+    },
+    "mitre_attack": {
+      "metadata": [
+        {
+          "attack_version": "v20.1",
+          "reference_url": "https://attack.mitre.org/techniques/T1110/",
+          "tactic": "Credential Access",
+          "technique_id": "T1110",
+          "technique_name": "Brute Force",
+          "verified_date": "2026-12-02"
+        }
+      ],
+      "technique_ids": [
+        "T1110"
+      ]
+    },
+    "evidence": [
+      {
+        "ordinal": 0,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-011",
+        "event_time": "2026-01-15T12:00:00Z"
+      },
+      {
+        "ordinal": 1,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-012",
+        "event_time": "2026-01-15T12:01:00Z"
+      },
+      {
+        "ordinal": 2,
+        "source": "synthetic-day6",
+        "event_identifier": "day6-013",
+        "event_time": "2026-01-15T12:02:00Z"
+      }
+    ],
+    "activity": []
+  }
+]

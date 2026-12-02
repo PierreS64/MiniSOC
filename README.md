@@ -60,7 +60,7 @@ Copy-Item -LiteralPath .\legacy-example.db -Destination .\legacy-example-v4.db
 .\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('file:legacy-example-v4.db?mode=ro', uri=True); print(c.execute('PRAGMA user_version').fetchone()[0]); print(c.execute('PRAGMA integrity_check').fetchone()[0]); print(c.execute('PRAGMA foreign_key_check').fetchall()); c.close()"
 ```
 
-`migrate_db()` accepts only recognized V1 (version 0 or 1), V2 (version 2), or V3 (version 3) event schemas, adds any missing event columns and the V4 alert tables in one transaction, checks integrity, and is safe to rerun on V4. It rejects unsupported future versions. The existing `minisoc.db` was not migrated during Day 5–9.
+`migrate_db()` accepts only recognized V1 (version 0 or 1), V2 (version 2), or V3 (version 3) event schemas, adds any missing event columns and the V4 alert tables in one transaction, checks integrity, and is safe to rerun on V4. It rejects unsupported future versions. The existing `minisoc.db` was not migrated during Day 5–10.
 
 ## DET-005 and ATT&CK metadata
 
@@ -97,6 +97,21 @@ Use `--rule-id`, `--severity`, `--filter-status` and `--filter-disposition` with
 Valid status transitions: `new → in_progress/escalated/closed`, `in_progress → escalated/closed`, `escalated → in_progress/closed`, `closed → in_progress`. Closing requires a non-`undetermined` disposition and a nonempty justification note. Dispositions are `undetermined` (not yet decided), `true_positive` (supported suspicious activity), `false_positive` (rule matched incorrectly), and `benign_positive` (real event, authorized/expected). These are analyst classifications, not automatic incident declarations. Notes and status/disposition changes are stored in local activity history without authenticated analyst identity or tamper-proofing. Reopen a closed alert before changing its disposition.
 
 The fingerprint is SHA-256 of canonical JSON containing rule ID, effective rule configuration, sorted evidence `(source,event_identifier)` pairs, and relevant correlation context. It excludes run time, database row IDs, triage fields, names/descriptions, false-positive notes and ATT&CK metadata. Rule settings such as threshold, window, correlation, severity, SID classifications and required provider/channel participate. A materially changed rule or evidence set creates a distinct stored alert; overlapping windows are **not** consolidated automatically. Rule name, ATT&CK mapping and complete generated alert JSON are snapshotted at creation. If only descriptive metadata changes, the existing alert remains unchanged. `event_time_start/end` refer to event occurrence; `created_at/updated_at` refer to local alert activity. The `alert_evidence` table uses foreign keys to stored events; `alert_activity` records triage changes atomically with the alert update. The timeline labels direct evidence as `evidence` and nearby same-host records as `context`, without claiming causal connection. DET-002 still reports only the first qualifying success per strict group per run.
+
+## Day 10 investigations and SOC playbooks
+
+The [investigation index](reports/README.md) links three **simulated lab** reports, their verified synthetic alert/timeline exports, a reusable [report template](reports/investigation-report-template.md), and a [public password-spraying detection-gap analysis](reports/detection-gap-password-spraying.md). [PB-001](docs/playbooks/PB-001-suspicious-authentication.md) covers authentication; [PB-002](docs/playbooks/PB-002-account-changes-and-log-clearing.md) covers account creation, local group additions, and Security audit-log clearing. Reports separate direct evidence, same-host context and analyst inference. No simulated report claims a confirmed intrusion or a production impact.
+
+The Vietnamese [Day 10 Study Guide](../../Documentation/StudyNotes/MiniSOC-Day-10.md) explains the investigation workflow, evidence limits, decision points and interview questions.
+
+Run all three reproducible investigations from PowerShell. The script invokes the existing CLI, creates disposable SQLite databases under the system temporary directory and writes only synthetic exports to a **new** directory:
+
+```powershell
+$output = Join-Path $env:TEMP ("minisoc-day10-exports-" + [guid]::NewGuid().ToString("N"))
+.\.venv\Scripts\python.exe scripts\demo_day10.py --output-dir $output
+```
+
+Each case runs ingestion twice, checks exact persistent deduplication and triage retention, resolves evidence pairs in the timeline, verifies V4 integrity/foreign keys, and exports alert JSON/CSV plus selected timeline JSON. The verified Day 10 outputs are 14 events/3 alerts for DET-001/002, 6 events/6 alerts for DET-003/004, and 5 events/3 alerts for DET-005; all second imports create zero new events/alerts. The public converted dataset remains outside Git and yields 71 events and zero matches across all five rules. No new schema, GUI, rule or live host collection was added. [Day 11 release-readiness backlog](docs/day11-release-readiness.md) is documented but not implemented.
 
 ## Verify
 

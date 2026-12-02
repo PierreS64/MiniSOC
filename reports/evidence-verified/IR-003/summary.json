@@ -1,0 +1,36 @@
+{
+  "classification": "simulated lab investigation; synthetic fixture only",
+  "case_id": "IR-003",
+  "fixture": "samples/synthetic/audit_log_cleared.xml",
+  "rules": [
+    "DET-005"
+  ],
+  "first_run": {
+    "inserted_events": 5,
+    "matched_alerts": 3,
+    "new_alerts": 3,
+    "existing_alerts": 0
+  },
+  "repeat_run": {
+    "inserted_events": 0,
+    "matched_alerts": 3,
+    "new_alerts": 0,
+    "existing_alerts": 3
+  },
+  "stored_alerts": 3,
+  "selected_alert_id": "ALR-8d22fa34d8593b6b0c6c888d1ebbfada6e34ff567679da37cc2ad157e57aee1a",
+  "selected_rule": "DET-005",
+  "selected_evidence": [
+    {
+      "source": "windows:WIN-AUDIT01:Security",
+      "event_identifier": "4001"
+    }
+  ],
+  "selected_status_after_repeat": "in_progress",
+  "activity_count_after_repeat": 2,
+  "timeline_rows": 5,
+  "timeline_evidence_rows": 1,
+  "database_version": 4,
+  "integrity_check": "ok",
+  "foreign_key_violations": 0
+}
