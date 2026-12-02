@@ -38,7 +38,7 @@ def main():
     parser.add_argument(
         "--rule",
         action="append",
-        help="Path to a MiniSOC YAML detection rule; repeat for multiple rules"
+        help="Bundled DET-001..DET-005 or path to a YAML rule; repeat as needed"
     )
     parser.add_argument("--persist-alerts", action="store_true",
                         help="Persist matched alerts; requires a V4 database")

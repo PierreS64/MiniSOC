@@ -1,18 +1,17 @@
-# Day 11 release-readiness backlog
+# Day 11 release readiness
 
-**Planning only.** Day 10 does not implement these items. Prioritize after reviewing the three simulated investigations and public detection gap.
+**Status:** the MiniSOC 1.0.0 technical release is verified locally. GitHub publication remains a separate decision. See [release QA](release-qa.md), [changelog](../CHANGELOG.md), [demo guide](demo-guide.md), and [portfolio README](../README.md).
 
-| Task | Concrete acceptance check |
-| --- | --- |
-| Python packaging and editable install | Add a minimal package configuration and verify `pip install -e .` in a **fresh** isolated project environment. |
-| Remove manual `PYTHONPATH` | Run CLI and tests from a clean shell after installation without setting `PYTHONPATH`. |
-| Actual test coverage review | Measure branch/line coverage if an approved tool is available; inspect untested parser, migration, rule and triage branches before adding meaningful tests. Do not pursue a test count alone. |
-| Dependency declarations | Audit direct versus transitive packages, version constraints, license/provenance and `pip check`; keep standard-library-only modules unlisted. |
-| Fresh environment verification | Recreate an isolated environment outside protected retained `.venv`, install declared dependencies, run tests and demos, and record exact versions/commands. Obtain approval before installing system applications. |
-| Documentation organization | Ensure README, architecture, report index, playbooks, Study Guides and dataset provenance have consistent links and status wording. |
-| Final README and demo | Provide a short clean-shell quickstart, safe temporary DB example, Day 10 report index, expected counts and troubleshooting notes. |
-| Git metadata privacy | Review committed author/email, remotes, file history and generated artifacts before any public publishing decision; do not rewrite history without explicit authorization. |
-| License and dataset attribution | Select an appropriate project license; retain Splunk Attack Data attribution/license terms and avoid redistributing raw logs without review. |
-| Final release checklist | Verify clean tests, `pip check`, file scan, safe ignore rules, original DB checksum, docs links and a reproducible demo. Publishing or pushing requires separate user authorization. |
+| Area | Local result | Public release action |
+| --- | --- | --- |
+| Packaging | Editable and clean wheel installations work with bundled rules and CLI without manual `PYTHONPATH`. | Review package name and version before any registry publication. |
+| Product acceptance | Five rules, three formats, event/alert dedup, triage, timeline, exports, three simulated investigations verified. | Keep synthetic case labels and detection-gap explanation. |
+| Tests and dependencies | Full suite and actual line/branch coverage measured; `pip check` and dependency audit completed. | Recheck dependencies and advisories near publication date. |
+| Data and privacy | No database, venv, private key, personal Windows log, public raw log, or converted public XML is tracked. No Git remote configured. | Inspect proposed public diff and repository settings before pushing. |
+| Source license | **Pending owner decision.** No `LICENSE` file was added. | Choose and review a license, then add its exact text before publishing. |
+| Git metadata | Historical commits contain the owner's configured author name and email. No history was rewritten. | Decide whether historical email exposure is acceptable. If not, request a separately reviewed history/privacy plan. |
+| Third-party data | Public Splunk dataset stays outside Git; [provenance and upstream Apache-2.0 link](../samples/sources.md) are documented. | Recheck upstream terms before redistributing any raw or derived data; preserve required attribution/notices. |
 
-Known product limits remain: no DET-006 password-spray rule, native EVTX reader, live Security-log collector, authenticated multi-user triage, incident-level consolidation or automated response.
+For MiniSOC source, **MIT** is a concise permissive option that requires preserving its copyright and license notice. **Apache-2.0** is another permissive option with an express patent license and notice obligations. The owner must choose; neither is applied here. Dependencies have their own licenses and are not relicensed by the MiniSOC choice. See the [OSI MIT text](https://opensource.org/license/mit), [Apache-2.0 text](https://www.apache.org/licenses/LICENSE-2.0), and [Splunk Attack Data license](https://github.com/splunk/attack_data/blob/master/LICENSE).
+
+The technical release does not imply production readiness. Native EVTX and live Security-log collection, DET-006 password-spray detection, authenticated analyst attribution, incident consolidation, and automated response remain outside the MVP. There is no hosted CI run, PyPI publication, remote repository, or push.

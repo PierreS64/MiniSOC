@@ -45,7 +45,6 @@ From the MiniSOC root: `& .\.venv\Scripts\python.exe scripts\demo_day10.py --out
 Equivalent underlying ingest and selected timeline commands:
 
 ```powershell
-$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 $db = Join-Path $env:TEMP ("ir003-" + [guid]::NewGuid().ToString("N") + ".db")
 .\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\audit_log_cleared.xml --db $db --persist-alerts --rule rules\det_005.yaml
 .\.venv\Scripts\python.exe -m minisoc.cli --action timeline --db $db --alert-id ALR-8d22fa34d8593b6b0c6c888d1ebbfada6e34ff567679da37cc2ad157e57aee1a --context-minutes 4

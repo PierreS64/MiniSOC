@@ -8,10 +8,12 @@ import re
 import yaml
 
 
-DEFAULT_RULE_PATH = Path(__file__).resolve().parents[2] / "rules" / "det_001.yaml"
+RULE_DATA_DIR = Path(__file__).resolve().parent / "rule_data"
+DEFAULT_RULE_PATH = RULE_DATA_DIR / "det_001.yaml"
 ALLOWED_SEVERITIES = frozenset({"low", "medium", "high", "critical"})
 ALLOWED_GROUP_FIELDS = frozenset({"host", "user", "source_ip"})
 MAX_WINDOW_MINUTES = 1440
+MAX_RULE_BYTES = 100_000
 CORRELATION_FIELDS = (
     "source", "host", "user", "domain", "source_ip", "logon_type",
     "workstation_name", "authentication_package",
@@ -331,14 +333,42 @@ def validate_rule(data: object) -> DetectionRule | SequenceRule | SingleEventRul
     raise ValueError("rule_id must be DET-001 through DET-005.")
 
 
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """Use safe YAML tags and reject ambiguous duplicate mapping keys."""
+
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        result = {}
+        for key_node, value_node in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            try:
+                duplicate = key in result
+            except TypeError as exc:
+                raise yaml.constructor.ConstructorError(
+                    "while reading a rule mapping", node.start_mark,
+                    "unhashable mapping key", key_node.start_mark,
+                ) from exc
+            if duplicate:
+                raise yaml.constructor.ConstructorError(
+                    "while reading a rule mapping", node.start_mark,
+                    f"duplicate YAML key: {key!r}", key_node.start_mark,
+                )
+            result[key] = self.construct_object(value_node, deep=deep)
+        return result
+
+
 def load_rule(
     path: str | Path = DEFAULT_RULE_PATH,
 ) -> DetectionRule | SequenceRule | SingleEventRule:
     """Parse one YAML rule safely and validate its complete schema."""
+    if isinstance(path, str) and re.fullmatch(r"DET-00[1-5]", path):
+        path = RULE_DATA_DIR / f"det_{path[-3:]}.yaml"
     path = Path(path)
     try:
+        if path.stat().st_size > MAX_RULE_BYTES:
+            raise ValueError("YAML rule exceeds 100,000 bytes.")
         with path.open("r", encoding="utf-8") as file:
-            data = yaml.safe_load(file)
+            data = yaml.load(file, Loader=_UniqueKeySafeLoader)
     except yaml.YAMLError as exc:
         raise ValueError(f"Invalid YAML rule at {path}: {exc}") from exc
     except UnicodeError as exc:

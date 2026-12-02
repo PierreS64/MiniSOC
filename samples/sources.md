@@ -22,7 +22,6 @@ Only the single public log file was downloaded. The original and derived files w
 `scripts/prepare_splunk_xml.py` safely wraps the fragments, parses them without DTD or entity processing, selects Event IDs 4624 and 4625, and serializes a new `<Events>` document. It does not invent or change event field values. XML namespace prefixes and formatting are reserialized; unrelated Event IDs are excluded. The resulting 126,408-byte file had SHA-256 `7e53153c43671f0906ea4ea47f3db50e3ce28ce944902311b1c4e86a318f619f`.
 
 ```powershell
-$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 .\.venv\Scripts\python.exe scripts\prepare_splunk_xml.py --input <downloaded-windows-security.log> --output <auth-events.xml>
 .\.venv\Scripts\python.exe -m minisoc.cli --input <auth-events.xml> --db <temporary-db>
 ```

@@ -12,7 +12,7 @@ All three reports below are **simulated lab investigations** of existing synthet
 Use the [reusable investigation template](investigation-report-template.md), [PB-001 authentication](../docs/playbooks/PB-001-suspicious-authentication.md), and [PB-002 account/group/log clearing](../docs/playbooks/PB-002-account-changes-and-log-clearing.md). The [synthetic evidence exports](evidence-verified/) contain each case's full alert JSON and CSV, selected timeline JSON and run summary. Alert IDs in the reports were checked against these actual exports. Alert creation/activity timestamps vary on a fresh rerun; event timestamps and source-scoped event identities come from the fixtures.
 
 ## Reproduce all three simulated cases
-From `D:\Codes\CyberLab\Projects\MiniSOC` in PowerShell:
+From the repository root in PowerShell after editable installation:
 
 ```powershell
 $output = Join-Path $env:TEMP ("minisoc-day10-exports-" + [guid]::NewGuid().ToString("N"))
@@ -25,7 +25,6 @@ The script invokes the existing CLI for each fixture, uses a separate **temporar
 Use the converted file verified in [`samples/sources.md`](../samples/sources.md). Keep it and the temporary database outside Git:
 
 ```powershell
-$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 $publicXml = '<path-to-verified-converted-public-xml>'
 $publicDb = Join-Path $env:TEMP ("minisoc-day10-public-" + [guid]::NewGuid().ToString("N") + ".db")
 .\.venv\Scripts\python.exe -m minisoc.cli --input $publicXml --db $publicDb --persist-alerts --rule rules\det_001.yaml --rule rules\det_002.yaml --rule rules\det_003.yaml --rule rules\det_004.yaml --rule rules\det_005.yaml

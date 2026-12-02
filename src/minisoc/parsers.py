@@ -15,6 +15,8 @@ MAX_XML_EVENTS = 10_000
 AUTHENTICATION_EVENT_IDS = frozenset({4624, 4625})
 ACCOUNT_EVENT_IDS = frozenset({4720, 4732})
 SUPPORTED_EVENT_IDS = AUTHENTICATION_EVENT_IDS | ACCOUNT_EVENT_IDS | {1102}
+MAX_TEXT_BYTES = 5_000_000
+MAX_TEXT_EVENTS = 10_000
 AUTH_DATA_FIELDS = {
     "TargetUserName": "user",
     "IpAddress": "source_ip",
@@ -38,15 +40,28 @@ ACCOUNT_DATA_FIELDS = {
 }
 
 
+def _unique_json_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON field: {key!r}.")
+        result[key] = value
+    return result
+
+
 def load_json_events(path):
     """Load raw events from a JSON file and validate their structure."""
     path = Path(path)
+    if path.stat().st_size > MAX_TEXT_BYTES:
+        raise ValueError("JSON input exceeds 5,000,000 bytes.")
 
     with path.open("r", encoding="utf-8") as file:
-        events = json.load(file)
+        events = json.load(file, object_pairs_hook=_unique_json_pairs)
 
     if not isinstance(events, list):
         raise ValueError("JSON root must be a list.")
+    if len(events) > MAX_TEXT_EVENTS:
+        raise ValueError("JSON input exceeds 10,000 events.")
 
     for index, event in enumerate(events):
         if not isinstance(event, dict):
@@ -58,6 +73,8 @@ def load_json_events(path):
 def load_csv_events(path):
     """Load CSV events and convert format-specific field types."""
     path = Path(path)
+    if path.stat().st_size > MAX_TEXT_BYTES:
+        raise ValueError("CSV input exceeds 5,000,000 bytes.")
     events = []
 
     required_headers = {
@@ -73,7 +90,10 @@ def load_csv_events(path):
         reader = csv.DictReader(file)
 
         # Validate required headers
-        headers = set(reader.fieldnames or [])
+        fieldnames = reader.fieldnames or []
+        if len(fieldnames) != len(set(fieldnames)):
+            raise ValueError("Duplicate CSV headers are not allowed.")
+        headers = set(fieldnames)
         missing_headers = required_headers - headers
 
         if missing_headers:
@@ -83,6 +103,8 @@ def load_csv_events(path):
             )
 
         for row in reader:
+            if len(events) >= MAX_TEXT_EVENTS:
+                raise ValueError("CSV input exceeds 10,000 events.")
             # Reject rows containing more fields than the header
             if None in row:
                 raise ValueError(

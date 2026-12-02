@@ -30,7 +30,6 @@ COUNT_LABELS = {
 
 def run_cli(*arguments):
     environment = os.environ.copy()
-    environment["PYTHONPATH"] = str(ROOT / "src")
     environment["PYTHONIOENCODING"] = "utf-8"
     command = [sys.executable, "-m", "minisoc.cli", *map(str, arguments)]
     result = subprocess.run(command, cwd=ROOT, env=environment, text=True,

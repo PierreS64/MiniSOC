@@ -1,6 +1,8 @@
-# MiniSOC detection coverage (Day 10 review)
+# MiniSOC detection coverage (Day 11 release review)
 
 Verified against the official MITRE ATT&CK Enterprise website on **2026-12-02**. The current [ATT&CK website release is v20.1](https://attack.mitre.org/resources/versions/). The YAML `attack_version` identifies the website release used for verification; it is distinct from each technique object's own `Version` number. A mapping means the observed behavior is **consistent with a potential technique**, not that an attack occurred or that the technique is fully covered.
+
+Day 11 kept DET-001–005 and their thresholds unchanged. The local wheel includes the same five YAML rules as the repository. Clean wheel acceptance repeated the synthetic five-rule result (7 events, 5 alerts) and public authentication-only regression (71 events, 0 alerts); see [release QA](release-qa.md). The zero public result continues to expose the documented password-spraying gap.
 
 | Rule | Behavior and required IDs | Type; required fields | Optional metadata | Default severity | ATT&CK mapping | Synthetic validation | Recorded public validation | False positives | False negatives and limits | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

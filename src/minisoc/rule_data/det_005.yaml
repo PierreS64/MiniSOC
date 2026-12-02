@@ -1,0 +1,20 @@
+rule_id: DET-005
+name: Security Audit Log Cleared
+description: A Windows Security audit log clearing event was recorded.
+enabled: true
+severity: high
+detection_type: single_event
+event_id: 1102
+required_provider: Microsoft-Windows-Eventlog
+required_channel: Security
+false_positives:
+  - Authorized administrative maintenance or log retention operations.
+mitre_attack:
+  - T1685.005
+attack_metadata:
+  - technique_id: T1685.005
+    technique_name: 'Disable or Modify Tools: Clear Windows Event Logs'
+    tactic: Defense Impairment
+    reference_url: https://attack.mitre.org/techniques/T1685/005/
+    verified_date: '2026-12-02'
+    attack_version: v20.1

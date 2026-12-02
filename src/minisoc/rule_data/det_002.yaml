@@ -1,0 +1,31 @@
+rule_id: DET-002
+name: Successful Login After Multiple Failures
+description: A successful logon follows repeated failures for one strict authentication identity.
+enabled: true
+severity: high
+detection_type: sequence
+failure_event_id: 4625
+success_event_id: 4624
+failure_threshold: 3
+window_seconds: 300
+correlate_by:
+  - source
+  - host
+  - user
+  - domain
+  - source_ip
+  - logon_type
+  - workstation_name
+  - authentication_package
+false_positives:
+  - A user mistypes a password before a legitimate successful login.
+  - An authorized password reset is followed by a successful login.
+mitre_attack:
+  - T1110
+attack_metadata:
+  - technique_id: T1110
+    technique_name: Brute Force
+    tactic: Credential Access
+    reference_url: https://attack.mitre.org/techniques/T1110/
+    verified_date: '2026-12-02'
+    attack_version: v20.1

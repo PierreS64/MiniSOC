@@ -57,7 +57,6 @@ From the MiniSOC root, run `& .\.venv\Scripts\python.exe scripts\demo_day10.py -
 The underlying ingest command used by the script is equivalent to:
 
 ```powershell
-$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 $db = Join-Path $env:TEMP ("ir001-" + [guid]::NewGuid().ToString("N") + ".db")
 .\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\auth_correlation.json --db $db --persist-alerts --rule rules\det_001.yaml --rule rules\det_002.yaml
 .\.venv\Scripts\python.exe -m minisoc.cli --action timeline --db $db --alert-id ALR-3b83241883d1cc98f0ae7f66897d007defaa426f397657e5726960dae34ece53 --context-minutes 10

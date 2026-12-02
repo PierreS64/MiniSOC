@@ -1,0 +1,25 @@
+rule_id: DET-004
+name: Local Security Group Member Added
+description: A member was added to a security-enabled local group.
+enabled: true
+severity: medium
+detection_type: single_event
+event_id: 4732
+sensitive_groups:
+  S-1-5-32-544: Administrators
+  S-1-5-32-551: Backup Operators
+  S-1-5-32-555: Remote Desktop Users
+  S-1-5-32-580: Remote Management Users
+sensitive_severity: high
+false_positives:
+  - Authorized group membership change or employee onboarding.
+  - Approved automation that provisions administrative access.
+mitre_attack:
+  - T1098.007
+attack_metadata:
+  - technique_id: T1098.007
+    technique_name: 'Account Manipulation: Additional Local or Domain Groups'
+    tactic: Persistence
+    reference_url: https://attack.mitre.org/techniques/T1098/007/
+    verified_date: '2026-12-02'
+    attack_version: v20.1

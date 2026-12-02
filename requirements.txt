@@ -1,2 +1,2 @@
-PyYAML==6.0.4
-defusedxml==0.7.1
+# Compatibility installer: runtime dependencies are declared in pyproject.toml.
+-e .
