@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from minisoc.parsers import load_json_events, load_csv_events
+from minisoc.parsers import load_json_events, load_csv_events, load_xml_events
 from minisoc.normalize import normalize_event
 from minisoc.storage import init_db, insert_events, fetch_events
 from minisoc.detection import detect_multiple_failed_logins
@@ -16,7 +16,7 @@ def main():
     parser.add_argument(
         "--input",
         required=True,
-        help="Path to the JSON or CSV event file"
+        help="Path to a JSON, CSV, or Windows Event XML file"
     )
 
     parser.add_argument(
@@ -41,14 +41,21 @@ def main():
         raw_events = load_json_events(args.input)
     elif suffix == ".csv":
         raw_events = load_csv_events(args.input)
+    elif suffix == ".xml":
+        raw_events = load_xml_events(args.input)
     else:
         raise ValueError(
             f"Unsupported input format: {suffix!r}. "
-            "Supported formats: .json, .csv"
+            "Supported formats: .json, .csv, .xml"
         )
 
     # Shared ingestion and detection pipeline
-    events = [normalize_event(event) for event in raw_events]
+    events = []
+    for index, event in enumerate(raw_events):
+        try:
+            events.append(normalize_event(event))
+        except ValueError as exc:
+            raise ValueError(f"Event at index {index}: {exc}") from exc
 
     init_db(args.db)
     inserted_count = insert_events(args.db, events)

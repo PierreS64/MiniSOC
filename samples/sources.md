@@ -1,0 +1,32 @@
+# Public dataset provenance
+
+## Splunk Attack Data: PurpleSharp remote password spray XML
+
+| Field | Verified value |
+| --- | --- |
+| Dataset | `purplesharp_remote_spray_xml` / `windows-security.log` |
+| Publisher | Splunk Attack Data; dataset author Mauricio Velazco |
+| Scenario | PurpleSharp remote password spraying against one host using NTLM in `attack_range` |
+| Original artifact | [windows-security.log](https://github.com/splunk/attack_data/blob/master/datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml/windows-security.log) ([direct LFS content](https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml/windows-security.log)) |
+| Dataset metadata | [purplesharp_remote_spray_xml.yml](https://github.com/splunk/attack_data/blob/master/datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml/purplesharp_remote_spray_xml.yml) |
+| Source revision | Last artifact commit `1e3eb3a67c83c2f621b22b09c8f74dd2324d2130` |
+| Repository license | [Apache License 2.0](https://github.com/splunk/attack_data/blob/master/LICENSE); retain attribution and license terms for redistribution |
+| Acquisition date | 2026-12-02 (Asia/Bangkok) |
+| Original format | 292,831-byte `XmlWinEventLog` text log containing 232 concatenated Windows Event XML fragments, some spanning lines; not EVTX and not a single well-formed XML document |
+| Original SHA-256 | `92ab741ca691f9b7308cc684864bee0b0bff1bb1e01440c4ab874a3afa3f4307` (matches the Git LFS object ID) |
+
+### Offline conversion and observed results
+
+Only the single public log file was downloaded. The original and derived files were kept in a local temporary work directory outside the MiniSOC Git repository. No host log was used or uploaded.
+
+`scripts/prepare_splunk_xml.py` safely wraps the fragments, parses them without DTD or entity processing, selects Event IDs 4624 and 4625, and serializes a new `<Events>` document. It does not invent or change event field values. XML namespace prefixes and formatting are reserialized; unrelated Event IDs are excluded. The resulting 126,408-byte file had SHA-256 `7e53153c43671f0906ea4ea47f3db50e3ce28ce944902311b1c4e86a318f619f`.
+
+```powershell
+$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
+.\.venv\Scripts\python.exe scripts\prepare_splunk_xml.py --input <downloaded-windows-security.log> --output <auth-events.xml>
+.\.venv\Scripts\python.exe -m minisoc.cli --input <auth-events.xml> --db <temporary-db>
+```
+
+Observed original event counts: 232 total; Event ID 4624: 21; Event ID 4625: 50; Event ID 4634: 21; Event ID 4648: 50; Event ID 4672: 3; Event ID 4688: 36; Event ID 4719: 1; Event ID 4776: 50. The converted file contains 71 authentication events. MiniSOC parsed and normalized all 71, inserted 71 rows on the first import and zero on the second, and produced **zero DET-001 alerts** on both runs. The 50 failed logons belonged to 50 distinct `(host, user)` groups, so the default threshold of three was not met. This result does not imply that the password-spraying scenario was benign; DET-001's current grouping is not designed to detect one attempt per account.
+
+The source is **publicly released lab telemetry**, not a synthetic MiniSOC fixture, a Microsoft documentation example, or production telemetry. The conversion is not native EVTX ingestion. MiniSOC discards sub-microsecond timestamp digits when importing Windows XML, and its seven-field schema omits other investigation context such as LogonType, status, domain, and provider. No raw public dataset was committed to Git.

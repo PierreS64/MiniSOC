@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Events>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <EventID>4625</EventID>
+      <TimeCreated SystemTime="2026-01-15T10:00:00.123456789Z" />
+      <EventRecordID>1001</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-LAB01</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">admin</Data>
+      <Data Name="IpAddress">192.0.2.10</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <EventID>4625</EventID>
+      <TimeCreated SystemTime="2026-01-15T10:02:00Z" />
+      <EventRecordID>1002</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-LAB01</Computer>
+    </System>
+    <EventData>
+      <Data Name="IpAddress">-</Data>
+      <Data Name="TargetUserName">admin</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <EventID>4625</EventID>
+      <TimeCreated SystemTime="2026-01-15T10:04:00Z" />
+      <EventRecordID>1003</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-LAB01</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">admin</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <EventID>4624</EventID>
+      <TimeCreated SystemTime="2026-01-15T10:04:30Z" />
+      <EventRecordID>1004</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-LAB01</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">admin</Data>
+      <Data Name="IpAddress">-</Data>
+    </EventData>
+  </Event>
+</Events>
