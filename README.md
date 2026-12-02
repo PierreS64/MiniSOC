@@ -1,6 +1,6 @@
 # MiniSOC
 
-MiniSOC is an offline Windows-host security log analysis project. It ingests JSON, CSV, and documented Windows Event XML files, normalizes events, stores them in SQLite with event deduplication, and prints DET-001 alerts from a validated YAML rule. No VM, WSL, Docker, Wazuh service, or live Security log collection is required.
+MiniSOC is an offline Windows-host security log analysis project. It ingests JSON, CSV, and documented Windows Event XML files, normalizes events, stores them in a versioned SQLite database, and prints DET-001 alerts from a validated YAML rule. No VM, WSL, Docker, Wazuh service, or live Security log collection is required.
 
 ## Run locally
 
@@ -24,6 +24,25 @@ The YAML rule format is specific to MiniSOC and is **not Sigma-compatible**. Req
 
 The parser uses `defusedxml` with DTD, entity, and external-reference processing forbidden. XML input is capped at 5,000,000 bytes and 10,000 events. Concatenated XML fragments and EVTX files are not accepted directly. See `samples/sources.md` for the documented offline conversion of one public Splunk dataset. Converted public logs are kept outside the repository.
 
+## Event schema and database version
+
+New databases use schema V2 (`PRAGMA user_version = 2`). The original seven fields remain required except nullable `source_ip`. Optional investigation fields are `provider`, `channel`, `domain`, `logon_type`, `status`, `sub_status`, `workstation_name`, and `authentication_package`. SQLite adds `ingested_at` in UTC when it first inserts a row; this is distinct from the event's `timestamp`. Legacy rows migrated to V2 have `NULL` metadata and `NULL` `ingested_at`. The XML parser maps metadata by named `EventData/Data` fields and reads provider/channel from `System`. JSON and CSV may omit metadata. `logon_type` accepts a 32-bit unsigned integer or decimal string; missing, blank, and `-` become `NULL`. Other optional text and `source_ip` treat blanks and `-` as absent. Required host/user/source/identifier reject blanks and `-`; account and domain case is preserved.
+
+The event identity remains `(source, event_identifier)`. Exact reimports insert zero rows. If the same identity arrives with different event content, the whole insertion batch rolls back with a clear error. This protects against silently losing conflicting data, but the key cannot prove forensic identity after log clearing, host renaming, or collection-path changes. The detector still groups DET-001 by `(host, user)`; accounts with the same username in different domains can be combined by that rule. See `architecture.md` for the field contract and index details.
+
+### Explicit migration on a copy
+
+`init_db()` and the CLI **do not migrate** an existing V1 database; they reject it with an explicit-migration message. Keep the original database as a backup and migrate a separate copy only after reviewing its provenance. For example, in PowerShell from this project directory, replace the sample names with paths to your own nonproduction copy:
+
+```powershell
+$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
+Copy-Item -LiteralPath .\legacy-example.db -Destination .\legacy-example-v2.db
+.\.venv\Scripts\python.exe -c "from minisoc.storage import migrate_db; print(migrate_db('legacy-example-v2.db'))"
+.\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('file:legacy-example-v2.db?mode=ro', uri=True); print(c.execute('PRAGMA user_version').fetchone()[0]); print(c.execute('PRAGMA integrity_check').fetchone()[0]); c.close()"
+```
+
+`migrate_db()` accepts only the recognized seven-column legacy schema (version 0 or 1), adds nullable columns and indexes in one transaction, checks integrity, and is safe to rerun on V2. It rejects unsupported future versions. The existing `minisoc.db` was not migrated during Day 5.
+
 ## Verify
 
 ```powershell
@@ -36,4 +55,4 @@ Tests use temporary databases. Avoid using the existing `minisoc.db` for experim
 
 ## Current limits
 
-The CLI reruns detection over all stored events, so it may print the same alert again even when a reimport inserts zero events. Persistent alert storage and alert deduplication are not implemented. Native EVTX ingestion and direct collection from the host Security channel are not implemented; the current PowerShell session could not read that channel. The event identity key may collide after a log clear or hostname change. See `architecture.md` for details.
+The CLI reruns detection over all stored events, so it may print the same alert again even when a reimport inserts zero events. Persistent alert storage and alert deduplication are not implemented. Native EVTX ingestion and direct collection from the host Security channel are not implemented; the current PowerShell session could not read that channel. Additional event IDs 4720, 4732, and 1102 require their own parser mappings and rules. The public password-spraying sample produces zero DET-001 alerts because its failures span different host/user groups; DET-006 remains a future optional enhancement. See `architecture.md` for details.

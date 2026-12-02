@@ -1,6 +1,39 @@
 from datetime import datetime, timezone
 
 
+OPTIONAL_TEXT_FIELDS = (
+    "provider", "channel", "domain", "status", "sub_status",
+    "workstation_name", "authentication_package",
+)
+
+
+def _optional_text(value, field):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be a string or None.")
+    stripped = value.strip()
+    return None if stripped in ("", "-") else stripped
+
+
+def _logon_type(value):
+    if value is None or (isinstance(value, str) and value.strip() in ("", "-")):
+        return None
+    if type(value) is int:
+        number = value
+    elif (
+        isinstance(value, str)
+        and value.strip().isascii()
+        and value.strip().isdecimal()
+    ):
+        number = int(value.strip())
+    else:
+        raise ValueError("logon_type must be a non-negative integer or None.")
+    if not 0 <= number <= 4_294_967_295:
+        raise ValueError("logon_type must be a 32-bit unsigned integer or None.")
+    return number
+
+
 def normalize_event(raw_event):
     """Validate and normalize a single raw event."""
 
@@ -45,7 +78,7 @@ def normalize_event(raw_event):
     for field in ("host", "user", "source", "event_identifier"):
         value = raw_event[field]
 
-        if not isinstance(value, str) or not value.strip():
+        if not isinstance(value, str) or value.strip() in ("", "-"):
             raise ValueError(
                 f"{field} must be a non-empty string."
             )
@@ -53,11 +86,10 @@ def normalize_event(raw_event):
     # Validate optional source_ip
     source_ip = raw_event.get("source_ip")
 
-    if source_ip is not None and not isinstance(source_ip, str):
-        raise ValueError("source_ip must be a string or None.")
+    source_ip = _optional_text(source_ip, "source_ip")
 
     # Return a new dictionary without modifying raw_event
-    return {
+    result = {
         "timestamp": timestamp_utc.isoformat().replace("+00:00", "Z"),
         "event_id": event_id,
         "host": raw_event["host"].strip(),
@@ -66,3 +98,9 @@ def normalize_event(raw_event):
         "source": raw_event["source"],
         "event_identifier": raw_event["event_identifier"],
     }
+    for field in OPTIONAL_TEXT_FIELDS:
+        if field in raw_event:
+            result[field] = _optional_text(raw_event[field], field)
+    if "logon_type" in raw_event:
+        result["logon_type"] = _logon_type(raw_event["logon_type"])
+    return result

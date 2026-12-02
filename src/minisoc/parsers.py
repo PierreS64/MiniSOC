@@ -12,6 +12,16 @@ WINDOWS_EVENT_NAMESPACE = "http://schemas.microsoft.com/win/2004/08/events/event
 MAX_XML_BYTES = 5_000_000
 MAX_XML_EVENTS = 10_000
 AUTHENTICATION_EVENT_IDS = frozenset({4624, 4625})
+WINDOWS_DATA_FIELDS = {
+    "TargetUserName": "user",
+    "IpAddress": "source_ip",
+    "TargetDomainName": "domain",
+    "LogonType": "logon_type",
+    "Status": "status",
+    "SubStatus": "sub_status",
+    "WorkstationName": "workstation_name",
+    "AuthenticationPackageName": "authentication_package",
+}
 
 
 def load_json_events(path):
@@ -171,7 +181,7 @@ def _parse_windows_event(event, index):
     )
     for field in event.findall(data_path):
         name = field.get("Name")
-        if name in ("TargetUserName", "IpAddress"):
+        if name in WINDOWS_DATA_FIELDS:
             if name in data:
                 raise ValueError(
                     f"XML event at index {index}: duplicate EventData/{name}."
@@ -181,7 +191,7 @@ def _parse_windows_event(event, index):
     user = (data.get("TargetUserName") or "").strip()
     source_ip = (data.get("IpAddress") or "").strip()
 
-    return {
+    raw_event = {
         "timestamp": _windows_timestamp(timestamp),
         "event_id": event_id,
         "host": host,
@@ -190,6 +200,18 @@ def _parse_windows_event(event, index):
         "source": f"windows:{host}:{channel}",
         "event_identifier": str(int(record_id)),
     }
+    provider_element = event.find("/".join(
+        _xml_name(namespace, part) for part in ("System", "Provider")
+    ))
+    if provider_element is not None:
+        raw_event["provider"] = provider_element.get("Name")
+    raw_event["channel"] = channel
+    for xml_name, field_name in WINDOWS_DATA_FIELDS.items():
+        if field_name in ("user", "source_ip"):
+            continue
+        if xml_name in data:
+            raw_event[field_name] = data[xml_name]
+    return raw_event
 
 
 def load_xml_events(path):
