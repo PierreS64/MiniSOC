@@ -1,6 +1,6 @@
 # MiniSOC
 
-MiniSOC is an offline Windows-host security log analysis project. It ingests JSON, CSV, and documented Windows Event XML files, normalizes events, stores them in a versioned SQLite database, and prints DET-001 alerts from a validated YAML rule. No VM, WSL, Docker, Wazuh service, or live Security log collection is required.
+MiniSOC is an offline Windows-host security log analysis project. It ingests JSON, CSV, and documented Windows Event XML files, normalizes events, stores them in a versioned SQLite database, and prints DET-001 threshold and DET-002 authentication-sequence alerts from validated YAML rules. No VM, WSL, Docker, Wazuh service, or live Security log collection is required.
 
 ## Run locally
 
@@ -12,11 +12,18 @@ $env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 .\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\failed_logins.json --db demo.db
 .\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\failed_logins.csv --db demo-csv.db
 .\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\failed_logins.xml --db demo-xml.db
+.\.venv\Scripts\python.exe -m minisoc.cli --input samples\synthetic\auth_correlation.json --db demo-day6.db --rule rules\det_001.yaml --rule rules\det_002.yaml
 ```
 
-The CLI accepts `--rule path\to\rule.yaml`; otherwise it loads `rules/det_001.yaml`. Default DET-001 finds at least three Event ID 4625 records within an inclusive five-minute window for the same host and user. The alert includes `rule_id`, `severity`, `group_by`, `host`, `user`, `start_time`, `end_time`, and `event_identifiers`.
+The CLI accepts one or more `--rule path\to\rule.yaml` arguments; with none, it loads only `rules/det_001.yaml`. Each selected file is validated before database initialization. Duplicate rule IDs are rejected. The input is parsed, normalized, and stored once, then all selected rules evaluate the same stored-event snapshot in command-line order. An existing command with one `--rule` still selects just that rule. Disabled rules ingest events but produce no alerts. Default DET-001 finds at least three Event ID 4625 records within an inclusive five-minute window for the same host and user. Its alert structure remains `rule_id`, `severity`, `group_by`, `host`, `user`, `start_time`, `end_time`, and `event_identifiers`.
 
-The YAML rule format is specific to MiniSOC and is **not Sigma-compatible**. Required fields are `rule_id` (`DET-001`), `enabled` (Boolean), `severity` (`low`, `medium`, `high`, or `critical`), `event_id` (positive integer), `threshold` (positive integer), `window_minutes` (integer from 1 to 1440), and `group_by` (a nonempty list of unique fields from `host`, `user`, and `source_ip`). Missing or invalid configuration fails before the CLI creates a database. If a grouping field is absent from an event, that event is excluded from this rule. An alert's `host` or `user` is `null` when that field is not part of the group key.
+The YAML rule format is specific to MiniSOC and is **not Sigma-compatible**. DET-001 keeps its original required fields: `rule_id` (`DET-001`), `enabled` (Boolean), `severity` (`low`, `medium`, `high`, or `critical`), `event_id` (positive integer), `threshold` (positive integer), `window_minutes` (integer from 1 to 1440), and `group_by` (a nonempty list of unique fields from `host`, `user`, and `source_ip`). An optional `detection_type: threshold` is accepted for DET-001, so the old rule file stays valid. If a grouping field is absent from an event, that event is excluded from DET-001. An alert's `host` or `user` is `null` when that field is not part of the group key.
+
+## DET-002 authentication sequence
+
+`rules/det_002.yaml` defines `detection_type: sequence`, `rule_id: DET-002`, name, description, enabled state, severity, failure/success Event IDs, failure threshold, window in seconds, correlation fields, false-positive notes, and MITRE ATT&CK references. The default is three 4625 failures followed by a strictly later 4624 success within **300 seconds inclusive**. These are experimental project settings, not a universal SOC standard. The failure/success IDs, threshold, and window are configurable; the window is capped at 86,400 seconds. The `correlate_by` list must contain exactly `source`, `host`, `user`, `domain`, `source_ip`, `logon_type`, `workstation_name`, and `authentication_package`; removing one is rejected to avoid unsafe broadening.
+
+Every correlation field is compared exactly. A missing optional value matches another missing value but never a known value. Case differences in usernames, hostnames, and domains remain distinct. Machine-account names ending in `$` are treated literally. Failures at the same timestamp as a success are excluded because their order cannot be inferred; failures after the success are also excluded. One alert is emitted for the first qualifying success per strict identity per run. Its `failed_events` and `success_event` references each include both `source` and `event_identifier` plus timestamp. `failure_count`, `start_time`, `end_time`, `success_time`, and `correlation` provide context. A matching sequence is a lead for investigation, not proof of brute force or account compromise. Legitimate mistyped passwords followed by a successful sign-in or an authorized password reset can produce false positives. Strict matching can miss a real sequence when Windows omits or changes source metadata.
 
 ## Windows Event XML input
 
@@ -55,4 +62,4 @@ Tests use temporary databases. Avoid using the existing `minisoc.db` for experim
 
 ## Current limits
 
-The CLI reruns detection over all stored events, so it may print the same alert again even when a reimport inserts zero events. Persistent alert storage and alert deduplication are not implemented. Native EVTX ingestion and direct collection from the host Security channel are not implemented; the current PowerShell session could not read that channel. Additional event IDs 4720, 4732, and 1102 require their own parser mappings and rules. The public password-spraying sample produces zero DET-001 alerts because its failures span different host/user groups; DET-006 remains a future optional enhancement. See `architecture.md` for details.
+The CLI reruns detection over all stored events, so it may print the same alert again when a reimport inserts zero events. Persistent alert storage and cross-run alert deduplication are not implemented. Native EVTX ingestion and direct collection from the host Security channel are not implemented; the current PowerShell session could not read that channel. Additional event IDs 4720, 4732, and 1102 require their own parser mappings and rules. The public password-spraying sample produces zero DET-001 and zero DET-002 alerts because each failed-logon host/user group has only one failure and none overlaps a success group. DET-006 remains a future optional enhancement. See `architecture.md` for details.

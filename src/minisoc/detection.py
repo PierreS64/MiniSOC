@@ -1,7 +1,7 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from minisoc.rules import DetectionRule, load_rule
+from minisoc.rules import DetectionRule, SequenceRule, load_rule
 
 
 def detect_multiple_failed_logins(events, rule: DetectionRule | None = None):
@@ -31,8 +31,10 @@ def detect_multiple_failed_logins(events, rule: DetectionRule | None = None):
         groups[key].append((timestamp, event))
 
     # Process each configured group independently
-    for key, group in groups.items():
-        group.sort(key=lambda item: item[0])
+    for key, group in sorted(groups.items()):
+        group.sort(key=lambda item: (
+            item[0], item[1]["source"], item[1]["event_identifier"]
+        ))
 
         left = 0
 
@@ -64,4 +66,97 @@ def detect_multiple_failed_logins(events, rule: DetectionRule | None = None):
                 # Limit to one alert per configured group per run
                 break
 
+    return alerts
+
+
+def _evidence(event):
+    """Identify one stored event without assuming record IDs are global."""
+    return {
+        "source": event["source"],
+        "event_identifier": event["event_identifier"],
+        "timestamp": event["timestamp"],
+    }
+
+
+def detect_success_after_failures(events, rule: SequenceRule):
+    """Find the first qualifying success per strict identity and run."""
+    if not isinstance(rule, SequenceRule):
+        raise TypeError("rule must be a validated SequenceRule.")
+    if not rule.enabled:
+        return []
+
+    groups = defaultdict(list)
+    for event in events:
+        if event["event_id"] not in (
+            rule.failure_event_id, rule.success_event_id
+        ):
+            continue
+        key = tuple(event.get(field) for field in rule.correlate_by)
+        # Required identity fields cannot be absent. Optional fields compare
+        # exactly, including None; None is never a wildcard.
+        if any(event.get(field) in (None, "") for field in (
+            "source", "host", "user"
+        )):
+            continue
+        groups[key].append((datetime.fromisoformat(event["timestamp"]), event))
+
+    window = timedelta(seconds=rule.window_seconds)
+    alerts = []
+    for key, group in sorted(groups.items(), key=lambda item: repr(item[0])):
+        group.sort(key=lambda item: (
+            item[0], item[1]["source"], item[1]["event_identifier"],
+            item[1]["event_id"],
+        ))
+        failures = []
+        for success_time, event in group:
+            if event["event_id"] == rule.failure_event_id:
+                failures.append((success_time, event))
+                continue
+            failures = [
+                item for item in failures
+                if item[0] >= success_time - window
+            ]
+            evidence = [
+                item for item in failures if item[0] < success_time
+            ]
+            if len(evidence) < rule.failure_threshold:
+                continue
+            context = dict(zip(rule.correlate_by, key))
+            alerts.append({
+                "rule_id": rule.rule_id,
+                "rule_name": rule.name,
+                "severity": rule.severity,
+                "host": context["host"],
+                "user": context["user"],
+                "domain": context["domain"],
+                "source_ip": context["source_ip"],
+                "failure_count": len(evidence),
+                "start_time": evidence[0][1]["timestamp"],
+                "end_time": event["timestamp"],
+                "success_time": event["timestamp"],
+                "failed_events": [_evidence(item[1]) for item in evidence],
+                "success_event": _evidence(event),
+                "correlation": context,
+            })
+            break
+    return sorted(alerts, key=lambda alert: (
+        alert["success_time"], alert["success_event"]["source"],
+        alert["success_event"]["event_identifier"],
+    ))
+
+
+def detect_events(events, rules):
+    """Run validated rules over one stored-event snapshot in rule order."""
+    alerts = []
+    seen = set()
+    for rule in rules:
+        if not isinstance(rule, (DetectionRule, SequenceRule)):
+            raise TypeError("rules must contain validated detection rules.")
+        if rule.rule_id in seen:
+            raise ValueError(f"Duplicate rule ID: {rule.rule_id}.")
+        seen.add(rule.rule_id)
+        if isinstance(rule, DetectionRule):
+            alerts.extend(detect_multiple_failed_logins(events, rule))
+        else:
+            alerts.extend(detect_success_after_failures(events, rule))
     return alerts

@@ -8,10 +8,10 @@
 JSON, CSV, or Windows Event XML file
   -> format-specific parser -> raw event dictionaries
   -> shared normalizer -> SQLite events table
-  -> DET-001 (validated YAML configuration) -> CLI alert JSON
+  -> selected validated YAML rules (DET-001 and/or DET-002) -> CLI alert JSON
 ```
 
-`cli.py` selects JSON, CSV, or XML by file suffix, loads a validated rule, and runs the shared pipeline. `parsers.py` reads each format, maps CSV types, and extracts authentication fields from Windows Event XML. `normalize.py` validates the event contract and converts timestamps to UTC. `storage.py` stores events under schema V2, deduplicates exact reimports, and rejects content conflicts under the same identity. `rules.py` safely loads and validates the custom YAML rule. `detection.py` filters and groups events according to that rule, then applies an inclusive sliding time window. Tests use temporary databases; the local `minisoc.db` is not a test fixture.
+`cli.py` selects JSON, CSV, or XML by file suffix, validates all selected rules, and runs one ingestion pipeline. `parsers.py` reads each format, maps CSV types, and extracts authentication fields from Windows Event XML. `normalize.py` validates the event contract and converts timestamps to UTC. `storage.py` stores events under schema V2, deduplicates exact reimports, and rejects content conflicts under the same identity. `rules.py` safely loads and validates custom YAML threshold or sequence rules. `detection.py` dispatches validated rules over one stored-event snapshot; DET-001 uses a sliding threshold window, and DET-002 uses strictly ordered authentication correlation. Tests use temporary databases; the local `minisoc.db` is not a test fixture.
 
 The normalized event preserves the original seven fields and may carry additional metadata. The current alert identifies the rule, severity, configured group values, host/user when included in that group, time window, and contributing event identifiers. Re-importing an event does not insert another row, but detection over stored events can print the same alert again; alert deduplication is not implemented.
 
@@ -51,6 +51,16 @@ The default `rules/det_001.yaml` preserves Day 1/2 behavior: Event ID 4625, thre
 
 The loader requires every field, rejects unknown fields, invalid types, duplicate or unsupported group fields, and nonpositive integers. Boolean values cannot stand in for integer settings. The window is limited to 1–1440 minutes. It uses `yaml.safe_load()` and raises errors for invalid YAML; it never silently substitutes a fallback rule. Rules are a **custom MiniSOC format, not Sigma-compatible**. Changing `event_id` changes which event type is counted, but the implementation remains a threshold detector; rule authors must ensure the chosen event type matches the intended security meaning.
 
+## DET-002 sequence correlation
+
+`rules/det_002.yaml` is an explicit sequence rule with name, description, enabled state, severity, failure/success Event IDs, failure threshold, a window in seconds, fixed safe correlation fields, false-positive considerations, and an ATT&CK reference. The default requires three 4625 failures before a 4624 success within 300 seconds. A failure exactly 300 seconds before the success counts; one at 300 seconds plus any fraction does not. A failure at the same timestamp as the success does not count, regardless of file order or Record ID, because equal timestamps do not establish order. Failures after the success are excluded. Inputs are sorted by timestamp and stable source/identifier ties before correlation, so out-of-order files produce deterministic evidence. All failures within the qualifying window are retained as evidence, not only the minimum three.
+
+The correlation identity is `(source, host, user, domain, source_ip, logon_type, workstation_name, authentication_package)`. The first three values must be present. Optional values are compared exactly: `None` matches only `None`, never a known value. Domain, host, and username case differences are not collapsed. Machine-account names ending in `$` are compared literally; there is no automatic exclusion. The fixed `correlate_by` field list is validated as an exact set, while IDs, threshold, window, severity, and enabled state are configurable. This prioritizes avoiding false joins; it can miss a true sequence when a known metadata value is missing on one side, changes between attempts, or the same underlying log arrives through different `source` strings. DET-001's legacy `(host, user)` grouping remains unchanged.
+
+DET-002 emits at most one alert per strict identity per run, for the first success meeting the threshold. This suppresses repeated successes following the same failure sequence; a later independent sequence for that same identity will not produce a second alert in that run. An alert contains `rule_id`, `rule_name`, severity, host/user/domain/source IP, failure count, failure-to-success time range, success time, full correlation context, and separate failure/success evidence. Each evidence reference uses `(source, event_identifier)` plus timestamp, because EventRecordID alone is not globally unique. The output describes a suspicious sequence, not a confirmed compromise. Legitimate password mistakes, account recovery, or authorized testing can be false positives; incomplete or inconsistent event telemetry can be false negatives.
+
+The CLI accepts repeated `--rule`; with no option it runs DET-001 only. All selected rules load and validate before any database change; duplicate IDs fail. It parses and stores the input once and applies rules in the order supplied. A single existing `--rule` command remains compatible. Disabled rules yield no alerts. The DET-001 alert contract is unchanged; DET-002 uses the richer evidence fields above. Persistent alert storage and cross-run deduplication remain out of scope.
+
 ## Windows Event XML ingestion
 
 Offline XML file ingestion is implemented. Direct host acquisition with `Get-WinEvent` remains a future, separate method when access is available. Native EVTX parsing is not implemented.
@@ -58,7 +68,7 @@ Offline XML file ingestion is implemented. Direct host acquisition with `Get-Win
 ```text
 Single Event XML or Events document
   -> Windows XML parser (raw event dictionaries)
-  -> shared normalizer -> SQLite storage -> configured DET-001
+  -> shared normalizer -> SQLite storage -> selected detection rules
 ```
 
 The parser handles one `<Event>` or one `<Events>` root whose direct children are `<Event>` elements. It recognizes the Windows Event namespace and an unnamespaced equivalent, reads `EventData/Data` by its `Name` attribute, and accepts only Event IDs 4624 and 4625. Any unsupported event or invalid required value rejects the entire file before database initialization. The normalizer remains responsible for required account validation and UTC conversion. Missing, blank, or `-` target usernames map to `None` and are rejected; missing or placeholder IPs map to `None` and are permitted.
@@ -91,6 +101,6 @@ The public Splunk Attack Data sample in `samples/sources.md` is recorded lab tel
 
 Security log access was denied in the current PowerShell session; no host Security log content was acquired or exported. The existing System and Application metadata exercises were read-only and do not prove Security log ingestion. Preserve the no-VM boundary and keep sensitive host logs out of the repository.
 
-The public password-spraying sample remains at 71 imported events, zero duplicates on the first import, zero new rows on repeat, and zero DET-001 alerts. It contains 21 ID4624 and 50 ID4625 events. In Day 5, provider, channel, domain, logon type, authentication package, source IP, and ingestion time were present in all 71 stored rows; status and sub-status in 50, workstation name in 50. These counts reflect the specific converted dataset, not general guarantees about Windows logs. DET-006 password spraying is a future optional rule; DET-001 through DET-005 remain the required MVP.
+The public password-spraying sample remains at 71 imported events, zero new rows on repeat, and zero alerts from both DET-001 and DET-002. It contains 21 ID4624 and 50 ID4625 events. The 50 failures occupy 50 distinct `(host, user)` groups, with no overlap between failure and success groups; even a relaxed host/user correlation would not meet DET-002's threshold. Provider, channel, domain, logon type, authentication package, source IP, and ingestion time were present in all 71 stored rows; status and sub-status in 50, workstation name in 50. These counts reflect this converted dataset, not general guarantees about Windows logs. DET-006 password spraying is a future optional rule; DET-001 through DET-005 remain the required MVP.
 
 Later roadmap items include additional detections and triage artifacts. An alert is a lead for investigation, not proof of an attack.

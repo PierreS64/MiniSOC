@@ -1,0 +1,16 @@
+[
+  {"timestamp":"2026-01-15T10:00:00Z","event_id":4625,"host":"PC-A","user":"admin","source_ip":"192.0.2.10","source":"synthetic-day6","event_identifier":"day6-001","domain":"CONTOSO","logon_type":3,"workstation_name":"WKS-1","authentication_package":"NTLM"},
+  {"timestamp":"2026-01-15T10:01:00Z","event_id":4625,"host":"PC-A","user":"admin","source_ip":"192.0.2.10","source":"synthetic-day6","event_identifier":"day6-002","domain":"CONTOSO","logon_type":3,"workstation_name":"WKS-1","authentication_package":"NTLM"},
+  {"timestamp":"2026-01-15T10:02:00Z","event_id":4625,"host":"PC-A","user":"admin","source_ip":"192.0.2.10","source":"synthetic-day6","event_identifier":"day6-003","domain":"CONTOSO","logon_type":3,"workstation_name":"WKS-1","authentication_package":"NTLM"},
+  {"timestamp":"2026-01-15T10:03:00Z","event_id":4624,"host":"PC-A","user":"admin","source_ip":"192.0.2.10","source":"synthetic-day6","event_identifier":"day6-004","domain":"CONTOSO","logon_type":3,"workstation_name":"WKS-1","authentication_package":"NTLM"},
+  {"timestamp":"2026-01-15T11:00:00Z","event_id":4625,"host":"PC-B","user":"guest","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-005"},
+  {"timestamp":"2026-01-15T11:01:00Z","event_id":4625,"host":"PC-B","user":"guest","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-006"},
+  {"timestamp":"2026-01-15T11:02:00Z","event_id":4624,"host":"PC-B","user":"guest","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-007"},
+  {"timestamp":"2026-01-15T11:10:00Z","event_id":4625,"host":"PC-C","user":"alice","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-008"},
+  {"timestamp":"2026-01-15T11:11:00Z","event_id":4625,"host":"PC-C","user":"alice","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-009"},
+  {"timestamp":"2026-01-15T11:12:00Z","event_id":4624,"host":"PC-D","user":"alice","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-010"},
+  {"timestamp":"2026-01-15T12:00:00Z","event_id":4625,"host":"PC-E","user":"bob","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-011"},
+  {"timestamp":"2026-01-15T12:01:00Z","event_id":4625,"host":"PC-E","user":"bob","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-012"},
+  {"timestamp":"2026-01-15T12:02:00Z","event_id":4625,"host":"PC-E","user":"bob","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-013"},
+  {"timestamp":"2026-01-15T12:08:00Z","event_id":4624,"host":"PC-E","user":"bob","source_ip":null,"source":"synthetic-day6","event_identifier":"day6-014"}
+]

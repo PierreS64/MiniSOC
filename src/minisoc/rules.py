@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 
 import yaml
 
@@ -10,6 +11,16 @@ DEFAULT_RULE_PATH = Path(__file__).resolve().parents[2] / "rules" / "det_001.yam
 ALLOWED_SEVERITIES = frozenset({"low", "medium", "high", "critical"})
 ALLOWED_GROUP_FIELDS = frozenset({"host", "user", "source_ip"})
 MAX_WINDOW_MINUTES = 1440
+CORRELATION_FIELDS = (
+    "source", "host", "user", "domain", "source_ip", "logon_type",
+    "workstation_name", "authentication_package",
+)
+SEQUENCE_FIELDS = frozenset({
+    "rule_id", "name", "description", "enabled", "severity",
+    "detection_type", "failure_event_id", "success_event_id",
+    "failure_threshold", "window_seconds", "correlate_by",
+    "false_positives", "mitre_attack",
+})
 REQUIRED_FIELDS = frozenset({
     "rule_id", "enabled", "severity", "event_id", "threshold",
     "window_minutes", "group_by",
@@ -29,30 +40,51 @@ class DetectionRule:
     group_by: tuple[str, ...]
 
 
-def validate_rule(data: object) -> DetectionRule:
-    """Reject incomplete or unsupported rule configuration."""
-    if not isinstance(data, dict):
-        raise ValueError("Rule configuration must be a YAML mapping.")
+@dataclass(frozen=True, slots=True)
+class SequenceRule:
+    """A validated DET-002 authentication sequence configuration."""
 
-    missing = REQUIRED_FIELDS - data.keys()
-    extra = data.keys() - REQUIRED_FIELDS
-    if missing:
-        raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
-    if extra:
-        raise ValueError(f"Unknown rule fields: {', '.join(sorted(map(str, extra)))}")
+    rule_id: str
+    name: str
+    description: str
+    enabled: bool
+    severity: str
+    detection_type: str
+    failure_event_id: int
+    success_event_id: int
+    failure_threshold: int
+    window_seconds: int
+    correlate_by: tuple[str, ...]
+    false_positives: tuple[str, ...]
+    mitre_attack: tuple[str, ...]
 
-    rule_id = data["rule_id"]
-    if rule_id != "DET-001":
-        raise ValueError("rule_id must be DET-001 for this detector.")
 
+def _validate_severity_and_enabled(data):
     if type(data["enabled"]) is not bool:
         raise ValueError("enabled must be a Boolean.")
-
     severity = data["severity"]
     if not isinstance(severity, str) or severity not in ALLOWED_SEVERITIES:
         raise ValueError(
             "severity must be one of: " + ", ".join(sorted(ALLOWED_SEVERITIES))
         )
+
+
+def _validate_threshold_rule(data):
+    missing = REQUIRED_FIELDS - data.keys()
+    extra = data.keys() - (REQUIRED_FIELDS | {"detection_type"})
+    if missing:
+        raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
+    if extra:
+        raise ValueError(f"Unknown rule fields: {', '.join(sorted(map(str, extra)))}")
+    if data.get("detection_type", "threshold") != "threshold":
+        raise ValueError("DET-001 detection_type must be threshold.")
+
+    rule_id = data["rule_id"]
+    if rule_id != "DET-001":
+        raise ValueError("rule_id must be DET-001 for this detector.")
+
+    _validate_severity_and_enabled(data)
+    severity = data["severity"]
 
     for field in ("event_id", "threshold", "window_minutes"):
         value = data[field]
@@ -83,7 +115,81 @@ def validate_rule(data: object) -> DetectionRule:
     )
 
 
-def load_rule(path: str | Path = DEFAULT_RULE_PATH) -> DetectionRule:
+def _validate_sequence_rule(data):
+    missing = SEQUENCE_FIELDS - data.keys()
+    extra = data.keys() - SEQUENCE_FIELDS
+    if missing:
+        raise ValueError(f"Missing rule fields: {', '.join(sorted(missing))}")
+    if extra:
+        raise ValueError(f"Unknown rule fields: {', '.join(sorted(map(str, extra)))}")
+    if data["detection_type"] != "sequence":
+        raise ValueError("DET-002 detection_type must be sequence.")
+    _validate_severity_and_enabled(data)
+    for field in ("name", "description"):
+        if not isinstance(data[field], str) or not data[field].strip():
+            raise ValueError(f"{field} must be a non-empty string.")
+    for field in (
+        "failure_event_id", "success_event_id", "failure_threshold",
+        "window_seconds",
+    ):
+        if type(data[field]) is not int or data[field] <= 0:
+            raise ValueError(f"{field} must be a positive integer.")
+    if data["failure_event_id"] == data["success_event_id"]:
+        raise ValueError("failure_event_id and success_event_id must differ.")
+    if data["window_seconds"] > 86_400:
+        raise ValueError("window_seconds must not exceed 86400.")
+    correlate_by = data["correlate_by"]
+    if (
+        not isinstance(correlate_by, list)
+        or len(correlate_by) != len(CORRELATION_FIELDS)
+        or any(type(field) is not str for field in correlate_by)
+        or len(set(correlate_by)) != len(correlate_by)
+        or set(correlate_by) != set(CORRELATION_FIELDS)
+    ):
+        raise ValueError(
+            "correlate_by must contain exactly: "
+            + ", ".join(CORRELATION_FIELDS)
+        )
+    for field in ("false_positives", "mitre_attack"):
+        value = data[field]
+        if not isinstance(value, list) or any(
+            not isinstance(item, str) or not item.strip() for item in value
+        ):
+            raise ValueError(f"{field} must be a list of non-empty strings.")
+    if not data["mitre_attack"] or any(
+        re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", item) is None
+        for item in data["mitre_attack"]
+    ):
+        raise ValueError("mitre_attack must contain ATT&CK technique IDs.")
+    return SequenceRule(
+        rule_id="DET-002", name=data["name"],
+        description=data["description"], enabled=data["enabled"],
+        severity=data["severity"], detection_type="sequence",
+        failure_event_id=data["failure_event_id"],
+        success_event_id=data["success_event_id"],
+        failure_threshold=data["failure_threshold"],
+        window_seconds=data["window_seconds"],
+        correlate_by=tuple(correlate_by),
+        false_positives=tuple(data["false_positives"]),
+        mitre_attack=tuple(data["mitre_attack"]),
+    )
+
+
+def validate_rule(data: object) -> DetectionRule | SequenceRule:
+    """Validate a project-specific threshold or sequence rule."""
+    if not isinstance(data, dict):
+        raise ValueError("Rule configuration must be a YAML mapping.")
+    rule_id = data.get("rule_id")
+    if rule_id == "DET-002":
+        if "detection_type" not in data:
+            raise ValueError("rule_id DET-002 requires detection_type: sequence.")
+        return _validate_sequence_rule(data)
+    if rule_id == "DET-001" or rule_id is None:
+        return _validate_threshold_rule(data)
+    raise ValueError("rule_id must be DET-001 or DET-002.")
+
+
+def load_rule(path: str | Path = DEFAULT_RULE_PATH) -> DetectionRule | SequenceRule:
     """Parse one YAML rule safely and validate its complete schema."""
     path = Path(path)
     try:

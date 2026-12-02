@@ -5,7 +5,7 @@ from pathlib import Path
 from minisoc.parsers import load_json_events, load_csv_events, load_xml_events
 from minisoc.normalize import normalize_event
 from minisoc.storage import init_db, insert_events, fetch_events
-from minisoc.detection import detect_multiple_failed_logins
+from minisoc.detection import detect_events
 from minisoc.rules import DEFAULT_RULE_PATH, load_rule
 
 
@@ -27,12 +27,15 @@ def main():
 
     parser.add_argument(
         "--rule",
-        default=str(DEFAULT_RULE_PATH),
-        help="Path to a MiniSOC YAML detection rule"
+        action="append",
+        help="Path to a MiniSOC YAML detection rule; repeat for multiple rules"
     )
 
     args = parser.parse_args()
-    rule = load_rule(args.rule)
+    rules = [load_rule(path) for path in (args.rule or [DEFAULT_RULE_PATH])]
+    rule_ids = [rule.rule_id for rule in rules]
+    if len(rule_ids) != len(set(rule_ids)):
+        raise ValueError("Duplicate rule IDs are not allowed.")
 
     # Select parser based on file extension
     suffix = Path(args.input).suffix.lower()
@@ -61,7 +64,7 @@ def main():
     inserted_count = insert_events(args.db, events)
 
     stored_events = fetch_events(args.db)
-    alerts = detect_multiple_failed_logins(stored_events, rule)
+    alerts = detect_events(stored_events, rules)
 
     print(f"Inserted rows: {inserted_count}")
     print(f"Alerts: {len(alerts)}")
