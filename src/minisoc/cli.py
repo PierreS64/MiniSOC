@@ -6,6 +6,7 @@ from minisoc.parsers import load_json_events, load_csv_events
 from minisoc.normalize import normalize_event
 from minisoc.storage import init_db, insert_events, fetch_events
 from minisoc.detection import detect_multiple_failed_logins
+from minisoc.rules import DEFAULT_RULE_PATH, load_rule
 
 
 def main():
@@ -24,7 +25,14 @@ def main():
         help="Path to the SQLite database"
     )
 
+    parser.add_argument(
+        "--rule",
+        default=str(DEFAULT_RULE_PATH),
+        help="Path to a MiniSOC YAML detection rule"
+    )
+
     args = parser.parse_args()
+    rule = load_rule(args.rule)
 
     # Select parser based on file extension
     suffix = Path(args.input).suffix.lower()
@@ -46,7 +54,7 @@ def main():
     inserted_count = insert_events(args.db, events)
 
     stored_events = fetch_events(args.db)
-    alerts = detect_multiple_failed_logins(stored_events)
+    alerts = detect_multiple_failed_logins(stored_events, rule)
 
     print(f"Inserted rows: {inserted_count}")
     print(f"Alerts: {len(alerts)}")

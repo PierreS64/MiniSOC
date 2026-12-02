@@ -1,0 +1,9 @@
+rule_id: DET-001
+enabled: true
+severity: medium
+event_id: 4625
+threshold: 3
+window_minutes: 5
+group_by:
+  - host
+  - user

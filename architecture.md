@@ -8,12 +8,18 @@
 Synthetic JSON or CSV file
   -> format-specific parser -> raw event dictionaries
   -> shared normalizer -> SQLite events table
-  -> DET-001 -> CLI alert JSON
+  -> DET-001 (validated YAML configuration) -> CLI alert JSON
 ```
 
-`cli.py` selects JSON or CSV by file suffix and runs the shared pipeline. `parsers.py` reads the file format and maps CSV values to Python types. `normalize.py` validates the seven-field event contract and converts timestamps to UTC. `storage.py` stores events and skips duplicates using `UNIQUE(source, event_identifier)`. `detection.py` groups failed logins by `(host, user)` and applies an inclusive five-minute, three-event threshold. Tests use temporary databases; the local `minisoc.db` is not a test fixture.
+`cli.py` selects JSON or CSV by file suffix, loads a validated rule, and runs the shared pipeline. `parsers.py` reads the file format and maps CSV values to Python types. `normalize.py` validates the seven-field event contract and converts timestamps to UTC. `storage.py` stores events and skips duplicates using `UNIQUE(source, event_identifier)`. `rules.py` safely loads and validates the custom YAML rule. `detection.py` filters and groups events according to that rule, then applies an inclusive sliding time window. Tests use temporary databases; the local `minisoc.db` is not a test fixture.
 
-The normalized event has `timestamp` (UTC ISO 8601 text), `event_id` (integer), `host`, `user`, `source_ip` (nullable), `source`, and `event_identifier`. `host`, `user`, `source`, and `event_identifier` must be nonempty strings. The current alert identifies the rule, host, user, time window, and contributing event identifiers. Re-importing an event does not insert another row, but detection over stored events can print the same alert again; alert deduplication is not implemented.
+The normalized event has `timestamp` (UTC ISO 8601 text), `event_id` (integer), `host`, `user`, `source_ip` (nullable), `source`, and `event_identifier`. `host`, `user`, `source`, and `event_identifier` must be nonempty strings. The current alert identifies the rule, severity, configured group values, host/user when included in that group, time window, and contributing event identifiers. Re-importing an event does not insert another row, but detection over stored events can print the same alert again; alert deduplication is not implemented.
+
+## DET-001 configuration
+
+The default `rules/det_001.yaml` preserves Day 1/2 behavior: Event ID 4625, three events in an inclusive five-minute window, grouped by `(host, user)`, with one alert per group per run. A caller may pass another validated rule file using CLI `--rule`. The rule can configure `enabled`, `severity`, `event_id`, `threshold`, `window_minutes`, and `group_by`; its ID must remain `DET-001` for this detector. Grouping is limited to `host`, `user`, and `source_ip`. Events missing a configured grouping value are excluded from that rule, so an absent IP is never combined into an artificial source-IP group. When a field is not part of `group_by`, its legacy alert field (`host` or `user`) is `null` rather than a potentially misleading value; `group_by` contains the actual group key.
+
+The loader requires every field, rejects unknown fields, invalid types, duplicate or unsupported group fields, and nonpositive integers. Boolean values cannot stand in for integer settings. The window is limited to 1–1440 minutes. It uses `yaml.safe_load()` and raises errors for invalid YAML; it never silently substitutes a fallback rule. Rules are a **custom MiniSOC format, not Sigma-compatible**. Changing `event_id` changes which event type is counted, but the implementation remains a threshold detector; rule authors must ensure the chosen event type matches the intended security meaning.
 
 ## Windows Event XML ingestion design
 
@@ -46,4 +52,4 @@ For failed-login event 4625, `TargetUserName` identifies the target account. A m
 
 Implement and test the Windows XML parser before connecting any host acquisition method. Security log access was denied in the current PowerShell session; no Security log content was acquired or exported. The existing System and Application metadata exercises were read-only and do not prove Security log ingestion. Preserve the no-VM boundary and keep sensitive host logs out of the repository.
 
-Later roadmap items include configurable YAML rules, additional detections, a documented public dataset, triage artifacts, and an English README. An alert is a lead for investigation, not proof of an attack.
+Later roadmap items include additional detections, a documented public dataset, and triage artifacts. An alert is a lead for investigation, not proof of an attack.
