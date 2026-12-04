@@ -6,6 +6,9 @@ __pycache__/
 *.db-*
 *.sqlite3
 *.sqlite3-*
+*.evtx
+raw-logs/
+local-output/
 .env
 .env.*
 !.env.example

@@ -7,6 +7,8 @@ name = "minisoc-offline"
 version = "1.0.0"
 description = "Offline Windows security log detection and alert-triage toolkit"
 readme = "README.md"
+license = "MIT AND LicenseRef-MITRE-ATTACK"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "PyYAML==6.0.4",

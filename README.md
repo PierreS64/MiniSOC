@@ -18,6 +18,13 @@ flowchart LR
 
 The database deduplicates events by `(source, event_identifier)`. With `--persist-alerts`, an alert fingerprint deduplicates exact matches across runs and links evidence to stored events. [Architecture details](architecture.md) explain schema migrations, rule algorithms, and identity limits.
 
+## Repository layout
+
+- `src/minisoc/`: parsers, normalization, storage, detections, CLI, and bundled YAML rules.
+- `samples/synthetic/` and `rules/`: reproducible test inputs and editable detection rules.
+- `tests/` and `scripts/`: regression tests and local demonstrations.
+- `reports/` and `docs/`: simulated investigations, playbooks, coverage, and release documentation.
+
 ## Detection coverage
 
 | Rule | Windows Event ID | Signal | Default severity |
@@ -88,7 +95,7 @@ The [Splunk Attack Data provenance record](samples/sources.md) documents source 
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Final local verification passed **232 tests**, with measured **93.39% line coverage** and **87.97% branch coverage**. See [release QA](docs/release-qa.md) for module-level results, clean-install checks, and security findings. Dependencies are declared in `pyproject.toml`; `requirements.txt` remains a compatibility shim.
+The v1.0.0 release verification passed **232 tests**, with measured **93.39% line coverage** and **87.97% branch coverage**. A separate temporary Python 3.12 venv repeated the README editable install on 2026-12-04: the installed `minisoc.exe` ran from outside the source directory, 232 tests passed, and a synthetic temporary-DB smoke test inserted 7 rows and produced 5 alerts. The original project venv currently lacks the installed package and entry point; this is local environment drift, while the isolated installation succeeded. See [release QA](docs/release-qa.md) for module-level results, clean-install checks, and security findings. Dependencies are declared in `pyproject.toml`; `requirements.txt` remains a compatibility shim.
 
 ## Security and limits
 
@@ -96,4 +103,8 @@ XML uses `defusedxml` and size/event limits. YAML uses a safe loader with duplic
 
 The MVP lacks native EVTX parsing, live collection, DET-006 password-spray detection, authenticated multi-user triage, incident-level consolidation, and automated response. DET-002 emits only the first qualifying success per exact identity per run. Source-scoped event IDs can still collide after log clearing or host renaming. Future work should address these limits with separately validated telemetry and rules.
 
-**License:** a license for MiniSOC source code has not been selected. The public dataset and dependencies retain their own licenses; see [release readiness](docs/day11-release-readiness.md). **AI disclosure:** implementation, tests, and documentation were developed with AI assistance and checked through local tests and reproducible CLI runs. Detection and investigation conclusions require human review.
+## License
+
+Original MiniSOC project material is licensed under the [MIT License](LICENSE), added after the local `v1.0.0` release tag. Bundled MITRE ATT&CK® mappings retain [MITRE's terms](THIRD_PARTY_NOTICES.md). The public Splunk dataset is not distributed in this repository; its provenance and upstream terms are recorded in [the source inventory](samples/sources.md). Dependencies retain their own licenses. The historical [release-readiness record](docs/day11-release-readiness.md) describes the earlier pending decision.
+
+**AI disclosure:** implementation, tests, and documentation were developed with AI assistance and checked through local tests and reproducible CLI runs. Detection and investigation conclusions require human review.
